@@ -5,45 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0b0e">
 <title>Atualizar · Dash Up TSI</title>
-<link rel="stylesheet" href="../app.css?v=5">
+<link rel="stylesheet" href="../app.css?v=6">
+<style>
+  .ver { display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; border-top: 1px solid var(--border); cursor: pointer; }
+  .ver:first-child { border-top: 0; }
+  .ver input { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--blue); flex: none; }
+  .ver .grow { flex: 1; min-width: 0; }
+  .ver .t { font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ver .s { color: var(--muted); font-size: 13px; }
+  .ver ul { margin: 8px 0 0; padding-left: 18px; color: var(--text); font-size: 13.5px; }
+  .ver:not(.on) ul { display: none; }
+  .ver.on { background: var(--blue-soft); }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+  .tag.new { background: var(--blue); color: #fff; }
+  .tag.inst { background: var(--green-soft); color: var(--green); border: 1px solid rgba(48, 209, 88, .35); }
+  .tag.old { background: var(--orange-soft); color: var(--orange); border: 1px solid rgba(255, 159, 10, .35); }
+</style>
 </head>
 <body data-page="atualizar" data-base="../" data-ble="1">
 <main class="page">
   <h1 class="page-title">Atualizar o dash</h1>
-  <p class="page-sub">Instale a versão nova do programa pelo Bluetooth.</p>
+  <p class="page-sub">Instale pelo Bluetooth a versão mais nova, ou volte para uma anterior.</p>
 
-  <div class="card flush">
-    <div class="kv"><span>Versão disponível</span><b id="ver">…</b></div>
-    <div class="kv"><span>Instalada no dash</span><b id="inst">conecte para ver</b></div>
-    <div class="kv"><span>Publicada em</span><b id="date">…</b></div>
-    <div class="kv"><span>Tamanho</span><b id="size">…</b></div>
-  </div>
-
-  <h2 class="section-title">O que mudou</h2>
-  <div class="card flush" id="notes"></div>
+  <h2 class="section-title">Escolha a versão <small id="instTop" class="muted"></small></h2>
+  <div class="card flush" id="list"><div class="list-row"><div class="grow s">Carregando…</div></div></div>
+  <div id="warn" hidden></div>
 
   <div class="card" style="margin-top:16px">
     <div id="stage" class="small muted" style="margin-bottom:8px">Pronto para começar</div>
     <div class="progress"><div id="prog"></div></div>
-    <div id="pct" class="small muted" style="margin-top:6px;display:flex;justify-content:space-between"><span id="pctL">0%</span><span id="pctR"></span></div>
+    <div class="small muted" style="margin-top:6px;display:flex;justify-content:space-between"><span id="pctL">0%</span><span id="pctR"></span></div>
   </div>
   <div id="msg" hidden></div>
 
   <div class="sticky-action"><button class="btn block" id="go" disabled>Carregando…</button></div>
 
-  <h2 class="section-title">Antes de atualizar</h2>
+  <h2 class="section-title">Antes de instalar</h2>
   <div class="card flush">
-    <div class="list-row"><div class="grow"><div class="t">Carro parado</div><div class="s">O dash recusa a atualização com o carro em movimento.</div></div></div>
+    <div class="list-row"><div class="grow"><div class="t">Carro parado</div><div class="s">O dash recusa a instalação com o carro em movimento.</div></div></div>
     <div class="list-row"><div class="grow"><div class="t">Confirme no dash</div><div class="s">Toque em <b>Atualizar</b> na tela do dash quando ele perguntar.</div></div></div>
-    <div class="list-row"><div class="grow"><div class="t">Celular perto e desbloqueado</div><div class="s">Leva uns 2 a 5 minutos. Se cair no meio, o dash continua com a versão antiga.</div></div></div>
+    <div class="list-row"><div class="grow"><div class="t">Celular perto e desbloqueado</div><div class="s">Leva uns 2 a 5 minutos. Se cair no meio, o dash continua com a versão que já tinha.</div></div></div>
+    <div class="list-row"><div class="grow"><div class="t">Voltar de versão</div><div class="s">Funciona igual. As funções das versões mais novas deixam de existir até você instalar uma delas de novo.</div></div></div>
   </div>
 </main>
-<script src="../app.js?v=5"></script>
+<script src="../app.js?v=6"></script>
 <script>
 const { Dash, notice, bleError } = App;
 const $ = id => document.getElementById(id);
 const WINDOW = 4096;  // o dash confirma a cada 4096 bytes
-let fw = null, info = null;
+let versions = [], chosen = null, fw = null, fwFor = null, installed = null;
+
+const vkey = v => String(v).split(".").map(Number);
+const cmp = (a, b) => { const x = vkey(a), y = vkey(b); for (let i = 0; i < 2; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 
 function progress(f, right) {
   $("prog").style.width = (f * 100).toFixed(1) + "%";
@@ -53,29 +66,71 @@ function progress(f, right) {
 
 async function load() {
   try {
-    info = await (await fetch("../versao.json", { cache: "no-store" })).json();
-    $("ver").textContent = info.versao;
-    $("date").textContent = info.data || "-";
-    $("notes").innerHTML = (info.notas || []).map(n => `<div class="list-row"><div class="grow s" style="color:var(--text)">${n}</div></div>`).join("")
-      || '<div class="list-row"><div class="grow s">Sem notas.</div></div>';
-    const b = await fetch("../firmware.bin", { cache: "no-store" });
-    if (!b.ok) throw new Error("arquivo do programa não encontrado");
-    fw = new Uint8Array(await b.arrayBuffer());
-    $("size").textContent = Math.round(fw.length / 1024) + " KB";
+    const r = await fetch("../versoes.json", { cache: "no-store" });
+    if (r.ok) versions = await r.json();
+    else {  // site antigo: só a última versão
+      const v = await (await fetch("../versao.json", { cache: "no-store" })).json();
+      versions = [{ ...v, arquivo: "firmware.bin" }];
+    }
+    chosen = versions[0];
+    renderList();
     if (!Dash.supported()) {
       $("go").textContent = "Abra no Bluefy";
       notice($("msg"), "warn", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app <b>Bluefy</b>.");
       return;
     }
-    $("go").disabled = false;
-    $("go").textContent = "Conectar e atualizar";
+    await fetchFw();
   } catch (e) {
     $("go").textContent = "Erro ao carregar";
-    notice($("msg"), "err", "Não consegui baixar a versão nova: " + e.message);
+    notice($("msg"), "err", "Não consegui baixar a lista de versões: " + e.message);
   }
 }
 
+function renderList() {
+  $("list").innerHTML = versions.map((v, i) => {
+    const tags = [];
+    if (i === 0) tags.push('<span class="tag new">mais nova</span>');
+    if (installed && cmp(v.versao, installed) === 0) tags.push('<span class="tag inst">instalada</span>');
+    else if (installed && cmp(v.versao, installed) < 0) tags.push('<span class="tag old">anterior</span>');
+    return `<label class="ver ${v === chosen ? "on" : ""}"><input type="radio" name="v" value="${i}" ${v === chosen ? "checked" : ""}>
+      <div class="grow"><div class="t">Versão ${v.versao} ${tags.join("")}</div>
+      <div class="s">${v.data || ""} · ${Math.round((v.tamanho || 0) / 1024)} KB</div>
+      <ul>${(v.notas || []).map(n => `<li>${n}</li>`).join("")}</ul></div></label>`;
+  }).join("");
+  $("list").querySelectorAll("input").forEach(r => r.onchange = () => { chosen = versions[+r.value]; renderList(); fetchFw(); });
+  // aviso de volta de versão (quando já sabemos a instalada)
+  if (installed && chosen && cmp(chosen.versao, installed) < 0)
+    notice($("warn"), "warn", `Você vai <b>voltar</b> da versão ${installed} para a ${chosen.versao}. As funções das versões mais novas deixam de existir no dash.`);
+  else if (installed && chosen && cmp(chosen.versao, installed) === 0)
+    notice($("warn"), "info", `O dash já está na versão ${installed}. Instalar de novo é seguro (reinstala a mesma).`);
+  else notice($("warn"), "", "");
+  updateButton();
+}
+
+function updateButton() {
+  if (!chosen || !Dash.supported()) return;
+  const busy = fwFor !== chosen;
+  $("go").disabled = busy;
+  const down = installed && cmp(chosen.versao, installed) < 0;
+  $("go").textContent = busy ? "Baixando a versão…" : `${down ? "Voltar para" : "Instalar"} a versão ${chosen.versao}`;
+}
+
+// baixa o programa antes (o Bluetooth só pode ser aberto direto do toque no botão)
+async function fetchFw() {
+  const want = chosen;
+  fwFor = null; updateButton();
+  try {
+    const b = await fetch("../" + want.arquivo, { cache: "no-store" });
+    if (!b.ok) throw new Error("arquivo da versão " + want.versao + " não encontrado");
+    const data = new Uint8Array(await b.arrayBuffer());
+    if (want !== chosen) return;  // trocou de escolha no meio
+    fw = data; fwFor = want;
+    updateButton();
+  } catch (e) { notice($("msg"), "err", e.message); }
+}
+
 async function update() {
+  const target = chosen, image = fw;
   $("go").disabled = true;
   notice($("msg"), "", "");
   progress(0);
@@ -83,9 +138,16 @@ async function update() {
   try {
     $("stage").textContent = "Procurando o dash…";
     const di = await Dash.connect();
-    $("inst").textContent = di.versao || "?";
+    installed = di.versao || null;
+    $("instTop").textContent = installed ? "instalada: " + installed : "";
+    renderList();
+    if (installed && cmp(target.versao, installed) < 0 &&
+        !confirm(`Voltar o dash da versão ${installed} para a ${target.versao}?`)) {
+      $("stage").textContent = "Cancelado";
+      return;
+    }
     const chunk = Math.max(20, Math.min(500, (parseInt(di.mtu) || 23) - 3));
-    detail = `mtu ${di.mtu}, pedaço ${chunk}`;
+    detail = `versão ${target.versao}, mtu ${di.mtu}, pedaço ${chunk}`;
     const data = await Dash.char("data");
     // com confirmação de cada pedaço (o iPhone descarta pedaços "sem resposta" quando a fila enche)
     const write = data.writeValueWithResponse ? b => data.writeValueWithResponse(b) : b => data.writeValue(b);
@@ -93,24 +155,24 @@ async function update() {
     stage = "confirmação no dash";
     $("stage").textContent = "Toque em Atualizar na tela do dash";
     const ready = Dash.waitMsg(m => m === "READY", 45000, "a confirmação no dash não chegou");
-    await Dash.send(`START ${fw.length} ${info.versao}`);
+    await Dash.send(`START ${image.length} ${target.versao}`);
     await ready;
 
     const t0 = Date.now();
-    for (let off = 0; off < fw.length; ) {
-      const end = Math.min(off + WINDOW, fw.length);
-      stage = `envio (parou em ${Math.floor(off / fw.length * 100)}%)`;
+    for (let off = 0; off < image.length; ) {
+      const end = Math.min(off + WINDOW, image.length);
+      stage = `envio (parou em ${Math.floor(off / image.length * 100)}%)`;
       const ack = Dash.waitMsg(m => m.startsWith("ACK") && parseInt(m.slice(4)) >= end, 20000);
       while (off < end) {
         const n = Math.min(chunk, end - off);
-        await write(fw.slice(off, off + n));  // cópia só deste pedaço
+        await write(image.slice(off, off + n));  // cópia só deste pedaço
         off += n;
         sent = off;
       }
       await ack;
-      const s = (Date.now() - t0) / 1000, rest = s / off * (fw.length - off);
-      $("stage").textContent = "Enviando o programa…";
-      progress(off / fw.length, `falta ~${Math.ceil(rest)} s · ${(off / 1024 / s).toFixed(1)} KB/s`);
+      const s = (Date.now() - t0) / 1000, rest = s / off * (image.length - off);
+      $("stage").textContent = `Enviando a versão ${target.versao}…`;
+      progress(off / image.length, `falta ~${Math.ceil(rest)} s · ${(off / 1024 / s).toFixed(1)} KB/s`);
     }
     stage = "conferência final";
     $("stage").textContent = "Conferindo o arquivo no dash…";
@@ -119,16 +181,16 @@ async function update() {
     await fin;
     progress(1, "");
     $("stage").textContent = "Concluído";
-    notice($("msg"), "ok", `Pronto! O dash está reiniciando na versão <b>${info.versao}</b>.`);
+    installed = target.versao;
+    notice($("msg"), "ok", `Pronto! O dash está reiniciando na versão <b>${target.versao}</b>.`);
   } catch (e) {
     const why = bleError(e);
     $("stage").textContent = "Não concluído";
-    if (why) notice($("msg"), "err", `Não deu certo na etapa “${stage}”: ${why}. O dash continua com o programa antigo.`,
+    if (why) notice($("msg"), "err", `Não deu certo na etapa “${stage}”: ${why}. O dash continua com a versão que já tinha.`,
       `${detail}, enviados ${sent} bytes, último aviso do dash: "${Dash.lastMsg}"`);
   } finally {
     Dash.disconnect();
-    $("go").disabled = false;
-    $("go").textContent = "Conectar e atualizar";
+    renderList();
   }
 }
 
