@@ -1,10 +1,10 @@
 {
-  "versao": "3.5",
+  "versao": "3.6",
   "data": "27/11/2026",
-  "tamanho": 877296,
+  "tamanho": 889248,
   "notas": [
-    "Shift light pode ser desligado no dash (CONFIG) e pelo celular (Telas)",
-    "Versão aparece no canto de cima da CONFIG",
-    "Site novo: página inicial, navegação embaixo e visual renovado"
+    "Alertas: até 5, cada um com dado e limite; a tela pisca em vermelho com o nome e o valor",
+    "Alertas configuráveis no dash (CONFIG > Alertas) e no celular (Telas), com editar, ligar/desligar e apagar",
+    "Tocar na tela do alerta silencia por 1 minuto"
   ]
 }
