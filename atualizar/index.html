@@ -7,15 +7,14 @@
 <title>Atualizar · Dash Up TSI</title>
 <link rel="stylesheet" href="../app.css?v=7">
 <style>
-  .ver { display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; border-top: 1px solid var(--border); cursor: pointer; }
-  .ver:first-child { border-top: 0; }
-  .ver input { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--blue); flex: none; }
-  .ver .grow { flex: 1; min-width: 0; }
-  .ver .t { font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .ver .s { color: var(--muted); font-size: 13px; }
-  .ver ul { margin: 8px 0 0; padding-left: 18px; color: var(--text); font-size: 13.5px; }
-  .ver:not(.on) ul { display: none; }
-  .ver.on { background: var(--blue-soft); }
+  /* seletor de versão compacto: o campo + os detalhes só da versão escolhida */
+  .picker { position: relative; }
+  .picker select { width: 100%; appearance: none; -webkit-appearance: none; background: var(--surface-2); color: var(--text);
+                   border: 1px solid var(--border-2); border-radius: 12px; padding: 13px 44px 13px 14px; font: 700 17px var(--font); cursor: pointer; }
+  .picker svg { position: absolute; right: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .vmeta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; color: var(--muted); font-size: 13px; }
+  .vnotes { margin: 10px 0 0; padding-left: 18px; font-size: 14px; }
+  .vnotes li + li { margin-top: 3px; }
   .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
   .tag.new { background: var(--blue); color: #fff; }
   .tag.inst { background: var(--green-soft); color: var(--green); border: 1px solid rgba(48, 209, 88, .35); }
@@ -28,7 +27,14 @@
   <p class="page-sub">Instale pelo Bluetooth a versão mais nova, ou volte para uma anterior.</p>
 
   <h2 class="section-title">Escolha a versão <small id="instTop" class="muted"></small></h2>
-  <div class="card flush" id="list"><div class="list-row"><div class="grow s">Carregando…</div></div></div>
+  <div class="card">
+    <div class="picker">
+      <select id="vsel" aria-label="Versão para instalar"><option>Carregando…</option></select>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="vmeta" id="vmeta"></div>
+    <ul class="vnotes" id="vnotes"></ul>
+  </div>
   <div id="warn" hidden></div>
 
   <div class="card" style="margin-top:16px">
@@ -87,17 +93,20 @@ async function load() {
 }
 
 function renderList() {
-  $("list").innerHTML = versions.map((v, i) => {
-    const tags = [];
-    if (i === 0) tags.push('<span class="tag new">mais nova</span>');
-    if (installed && cmp(v.versao, installed) === 0) tags.push('<span class="tag inst">instalada</span>');
-    else if (installed && cmp(v.versao, installed) < 0) tags.push('<span class="tag old">anterior</span>');
-    return `<label class="ver ${v === chosen ? "on" : ""}"><input type="radio" name="v" value="${i}" ${v === chosen ? "checked" : ""}>
-      <div class="grow"><div class="t">Versão ${v.versao} ${tags.join("")}</div>
-      <div class="s">${v.data || ""} · ${Math.round((v.tamanho || 0) / 1024)} KB</div>
-      <ul>${(v.notas || []).map(n => `<li>${n}</li>`).join("")}</ul></div></label>`;
+  // lista suspensa: "Versão 3.8 (mais nova)", "Versão 3.7 (instalada)", ...
+  $("vsel").innerHTML = versions.map((v, i) => {
+    const t = [];
+    if (i === 0) t.push("mais nova");
+    if (installed && cmp(v.versao, installed) === 0) t.push("instalada");
+    return `<option value="${i}" ${v === chosen ? "selected" : ""}>Versão ${v.versao}${t.length ? " (" + t.join(", ") + ")" : ""}</option>`;
   }).join("");
-  $("list").querySelectorAll("input").forEach(r => r.onchange = () => { chosen = versions[+r.value]; renderList(); fetchFw(); });
+  // detalhes só da versão escolhida
+  const i = versions.indexOf(chosen), tags = [];
+  if (i === 0) tags.push('<span class="tag new">mais nova</span>');
+  if (installed && cmp(chosen.versao, installed) === 0) tags.push('<span class="tag inst">instalada</span>');
+  else if (installed && cmp(chosen.versao, installed) < 0) tags.push('<span class="tag old">anterior</span>');
+  $("vmeta").innerHTML = `${tags.join("")}<span>${chosen.data || ""} · ${Math.round((chosen.tamanho || 0) / 1024)} KB</span>`;
+  $("vnotes").innerHTML = (chosen.notas || []).map(n => `<li>${n}</li>`).join("") || "<li>Sem notas.</li>";
   // aviso de volta de versão (quando já sabemos a instalada)
   if (installed && chosen && cmp(chosen.versao, installed) < 0)
     notice($("warn"), "warn", `Você vai <b>voltar</b> da versão ${installed} para a ${chosen.versao}. As funções das versões mais novas deixam de existir no dash.`);
@@ -194,6 +203,7 @@ async function update() {
   }
 }
 
+$("vsel").addEventListener("change", () => { chosen = versions[+$("vsel").value]; renderList(); fetchFw(); });
 $("go").addEventListener("click", update);
 load();
 </script>
