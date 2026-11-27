@@ -1,9 +1,10 @@
 {
-  "versao": "3.4",
+  "versao": "3.5",
   "data": "27/11/2026",
-  "tamanho": 876992,
+  "tamanho": 877296,
   "notas": [
-    "Tela do TC sem a barra de rotação (o shift light continua funcionando nela)",
-    "Sem a tela 'Aguardando ignição', principal no formato das outras e telas configuráveis pelo celular (da 3.3)"
+    "Shift light pode ser desligado no dash (CONFIG) e pelo celular (Telas)",
+    "Versão aparece no canto de cima da CONFIG",
+    "Site novo: página inicial, navegação embaixo e visual renovado"
   ]
 }
