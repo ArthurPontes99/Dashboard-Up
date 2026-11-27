@@ -26,6 +26,29 @@
   .rpmrow label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
   .shiftrow { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .shiftrow .grow { flex: 1; }
+  /* alertas */
+  .al { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border); }
+  .al:first-child { border-top: 0; }
+  .al .tap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .al .ic { width: 34px; height: 34px; border-radius: 10px; background: var(--red-soft); color: var(--red); display: grid; place-items: center; flex: none; }
+  .al .ic svg { width: 18px; height: 18px; }
+  .al .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .al .s { color: var(--muted); font-size: 13px; }
+  .al .s b { color: var(--text); }
+  .al.off .t, .al.off .s b { color: var(--faint); }
+  .al.off .ic { background: var(--surface-2); color: var(--faint); }
+  .rm { appearance: none; border: 1px solid var(--border); background: var(--surface-2); color: var(--red); border-radius: 9px;
+        width: 38px; height: 34px; display: grid; place-items: center; flex: none; cursor: pointer; }
+  .rm svg { width: 17px; height: 17px; }
+  .add { width: 100%; appearance: none; border: 1.5px dashed var(--border-2); background: transparent; color: var(--blue); border-radius: 14px;
+         padding: 14px; font: 600 16px var(--font); display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+  .alform { margin-top: 12px; border-color: rgba(10, 132, 255, .5); }
+  .alform label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .alform select { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+                   padding: 11px 12px; font: 600 16px var(--font); appearance: none; -webkit-appearance: none; }
+  .unitbox { position: relative; }
+  .unitbox span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; pointer-events: none; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 </style>
 </head>
 <body data-page="telas" data-base="../" data-ble="1">
@@ -56,6 +79,21 @@
       </div>
     </div>
 
+    <div id="alertSec" hidden>
+      <h2 class="section-title">Alertas <small id="alCount"></small></h2>
+      <div class="card flush" id="alList"></div>
+      <button class="add" id="alAdd" type="button"><span style="font-size:20px;line-height:1">+</span> Adicionar alerta</button>
+      <div class="card alform" id="alForm" hidden>
+        <div style="font-weight:700;margin-bottom:12px" id="alTitle">Novo alerta</div>
+        <label>Dado</label><select id="alParam"></select>
+        <label style="margin-top:12px">Acende acima de</label>
+        <div class="unitbox"><input type="number" id="alLimit" inputmode="decimal"><span id="alUnit"></span></div>
+        <div class="actions"><button class="btn secondary" id="alCancel" type="button">Cancelar</button><button class="btn" id="alSave" type="button">Salvar alerta</button></div>
+      </div>
+      <p class="small muted" style="margin:10px 4px 0">Passando do valor, a tela do dash pisca em vermelho com o nome e o valor. Toque no alerta para editar; a chave liga e desliga sem apagar.</p>
+    </div>
+    <div id="alertOld" hidden></div>
+
     <div id="pages"></div>
 
     <div class="sticky-action"><button class="btn block" id="send" disabled>Nada para enviar</button></div>
@@ -83,6 +121,17 @@ async function connect() {
     $("intro").hidden = true;
     $("editor").hidden = false;
     $("enRow").hidden = cfg.en === undefined;  // dash antigo: sem a chave
+    if (info.alr) {  // alertas (3.6 ou mais nova)
+      const ga = Dash.waitMsg(m => m.startsWith("ALR"), 5000);
+      await Dash.send("ALR?");
+      alerts = parseAlr(await ga);
+      $("alertSec").hidden = false;
+      notice($("alertOld"), "", "");
+      renderAlerts();
+    } else {
+      $("alertSec").hidden = true;
+      notice($("alertOld"), "info", "Alertas: o dash precisa da versão 3.6 ou mais nova. Atualize na aba <b>Atualizar</b>.");
+    }
     render();
   } catch (e) {
     const why = bleError(e);
@@ -154,6 +203,7 @@ function render() {
 function updateSend() {
   const n = changes();
   $("send").disabled = !Dash.ctrl || !n;
+  $("send").parentElement.hidden = !n;  // só aparece quando há algo para enviar
   $("send").textContent = n ? `Enviar ${n} alteraç${n > 1 ? "ões" : "ão"} para o dash` : "Nada para enviar";
 }
 $("shift").oninput = () => { cfg.shift = +$("shift").value; updateSend(); };
@@ -183,12 +233,104 @@ async function sendAll() {
     }
     notice($("msg"), "ok", "Pronto! O dash já está com as mudanças.");
     render();
+    $("send").parentElement.hidden = false;
     $("send").textContent = "✓ Enviado";  // confirmação perto do botão (o aviso fica no topo)
     setTimeout(updateSend, 2500);
   } catch (e) {
     notice($("msg"), "err", "Não deu certo: " + (bleError(e) || "cancelado"));
     $("msg").scrollIntoView({ behavior: "smooth", block: "center" });
     render();
+  }
+}
+
+// ---------- alertas: "ALR dado,ligado,limite;..." / envia a lista inteira com "ALS ..."
+// casas decimais de cada dado (mesma ordem do PARAMS no firmware) e passo do valor
+const DEC = [0, 2, 2, 0, 0, 0, 0, 1, 0, 0, 2, 0, 2, 1, 1, 0, 0, 0, 1, 0];
+const WARN = { 1: 1.2, 2: 1.05, 3: 105, 4: 60, 19: 0 };  // valor inicial sugerido (o mesmo do dash)
+const stepOf = p => p === 0 ? 100 : DEC[p] === 0 ? 1 : DEC[p] === 1 ? 0.1 : PARAMS[p][1] === "bar" ? 0.05 : 0.01;
+const decOf = p => { const s = stepOf(p); return s >= 1 ? 0 : s >= 0.1 ? 1 : 2; };
+const MAX_AL = 5;
+let alerts = [], alEditing = -1;
+const trashIc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+
+function parseAlr(m) {
+  return m.slice(4).split(";").filter(Boolean).map(x => { const v = x.split(","); return { p: +v[0], on: v[1] === "1", lim: +v[2] }; });
+}
+const fmtLim = a => `${a.lim.toFixed(decOf(a.p))}${PARAMS[a.p][1] ? " " + PARAMS[a.p][1] : ""}`;
+
+function renderAlerts() {
+  const on = alerts.filter(a => a.on).length;
+  $("alCount").textContent = alerts.length ? `${on} ligado${on === 1 ? "" : "s"} · ${alerts.length}/${MAX_AL}` : `0/${MAX_AL}`;
+  $("alList").hidden = !alerts.length;
+  $("alList").innerHTML = alerts.map((a, i) => `<div class="al ${a.on ? "" : "off"}">
+      <div class="tap" data-i="${i}"><span class="ic">${icon("err")}</span><div style="min-width:0"><div class="t">${PARAMS[a.p][0]}</div>
+      <div class="s">${a.on ? "Acende acima de" : "Desligado · acima de"} <b>${fmtLim(a)}</b></div></div></div>
+      <label class="switch"><input type="checkbox" data-i="${i}" ${a.on ? "checked" : ""} aria-label="Ligar ou desligar"><span></span></label>
+      <button class="rm" data-i="${i}" type="button" aria-label="Apagar">${trashIc}</button></div>`).join("");
+  $("alList").querySelectorAll(".tap").forEach(el => el.onclick = () => openForm(+el.dataset.i));
+  $("alList").querySelectorAll(".switch input").forEach(el => el.onchange = async () => {
+    const i = +el.dataset.i, before = alerts[i].on;
+    alerts[i].on = el.checked;
+    if (!await sendAlerts()) alerts[i].on = before;
+    renderAlerts();
+  });
+  $("alList").querySelectorAll(".rm").forEach(el => el.onclick = async () => {
+    const i = +el.dataset.i, a = alerts[i];
+    if (!confirm(`Apagar o alerta ${PARAMS[a.p][0]} acima de ${fmtLim(a)}?`)) return;
+    const old = alerts.slice();
+    alerts.splice(i, 1);
+    if (!await sendAlerts()) alerts = old;
+    renderAlerts();
+  });
+  $("alAdd").hidden = alerts.length >= MAX_AL || !$("alForm").hidden;
+}
+
+function fillUnit() {
+  const p = +$("alParam").value;
+  $("alUnit").textContent = PARAMS[p][1];
+  $("alLimit").step = stepOf(p);
+}
+function openForm(i) {  // i = -1: novo alerta
+  alEditing = i;
+  $("alTitle").textContent = i < 0 ? "Novo alerta" : "Editar alerta";
+  $("alParam").innerHTML = PARAMS.map(([n], k) => `<option value="${k}">${n}</option>`).join("");
+  const a = i < 0 ? { p: 3, lim: 105 } : alerts[i];
+  $("alParam").value = a.p;
+  $("alLimit").value = a.lim.toFixed(decOf(a.p));
+  fillUnit();
+  $("alForm").hidden = false;
+  $("alAdd").hidden = true;
+  $("alForm").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("alParam").onchange = () => {  // outro dado: sugere um valor inicial
+  const p = +$("alParam").value;
+  if (WARN[p] !== undefined) $("alLimit").value = WARN[p].toFixed(decOf(p));
+  fillUnit();
+};
+$("alAdd").onclick = () => openForm(-1);
+$("alCancel").onclick = () => { $("alForm").hidden = true; renderAlerts(); };
+$("alSave").onclick = async () => {
+  const p = +$("alParam").value, lim = parseFloat(String($("alLimit").value).replace(",", "."));
+  if (!Number.isFinite(lim)) { notice($("msg"), "warn", "Digite o valor do alerta."); $("msg").scrollIntoView({ block: "center" }); return; }
+  const old = alerts.map(a => ({ ...a }));
+  if (alEditing < 0) alerts.push({ p, on: true, lim });
+  else { alerts[alEditing].p = p; alerts[alEditing].lim = lim; }
+  $("alSave").disabled = true;
+  if (await sendAlerts()) $("alForm").hidden = true; else alerts = old;
+  $("alSave").disabled = false;
+  renderAlerts();
+};
+
+async function sendAlerts() {
+  try {
+    const ok = Dash.waitMsg(m => m === "OK", 5000);
+    await Dash.send("ALS " + alerts.map(a => `${a.p},${a.on ? 1 : 0},${a.lim.toFixed(decOf(a.p))}`).join(";"));
+    await ok;
+    return true;
+  } catch (e) {
+    notice($("msg"), "err", "Não deu certo salvar os alertas: " + (bleError(e) || "cancelado"));
+    $("msg").scrollIntoView({ behavior: "smooth", block: "center" });
+    return false;
   }
 }
 
