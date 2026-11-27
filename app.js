@@ -28,7 +28,7 @@
   const top = document.createElement("header");
   top.className = "topbar";
   top.innerHTML = `<div class="topbar-in"><a class="brand" href="${base || "./"}"><span class="brand-mark">${icon("gauge")}</span>Dash Up TSI</a>
-    <span class="conn" id="conn" ${body.dataset.ble ? "" : "hidden"}><i></i><span>Desconectado</span></span></div>`;
+    <span class="conn" id="appConnChip" ${body.dataset.ble ? "" : "hidden"}><i></i><span>Desconectado</span></span></div>`;
   body.prepend(top);
 
   // barra de navegação de baixo
@@ -49,7 +49,7 @@
   }
 
   function setConn(state, text) {
-    const el = document.getElementById("conn");
+    const el = document.getElementById("appConnChip");
     if (!el) return;
     el.className = "conn " + (state === "on" ? "on" : state === "busy" ? "busy" : "");
     el.querySelector("span").textContent = text || (state === "on" ? "Conectado" : state === "busy" ? "Conectando…" : "Desconectado");
