@@ -1,5 +1,15 @@
 [
   {
+    "versao": "3.8",
+    "data": "27/11/2026",
+    "tamanho": 889376,
+    "notas": [
+      "Alerta que acabou de acender aparece na hora (não espera a vez dos outros)",
+      "Demo: IAT sobe e desce devagar (~40 a 76 °C) para testar alertas"
+    ],
+    "arquivo": "versoes/3.8/firmware.bin"
+  },
+  {
     "versao": "3.7",
     "data": "27/11/2026",
     "tamanho": 889280,
