@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>Dash Up TSI</h1>
-  <p class="sub">Atualização do programa pelo Bluetooth</p>
+  <p class="sub">Atualização do programa pelo Bluetooth · página 2</p>
 
   <div class="card">
     <div class="row"><span>Versão disponível</span><span class="big" id="ver">…</span></div>
@@ -61,7 +61,7 @@ const WINDOW = 4096;  // o dash confirma a cada 4096 bytes
 
 const $ = id => document.getElementById(id);
 let fw = null, info = null;
-let lastMsg = "", msgWaiters = [];
+let lastMsg = "", msgWaiters = [], stage = "";
 
 function status(t, cls) { $("status").textContent = t; $("status").className = cls || ""; }
 function progress(f) { $("prog").style.width = (f * 100).toFixed(1) + "%"; }
@@ -109,6 +109,7 @@ async function update() {
   $("go").disabled = true;
   progress(0);
   let device;
+  stage = "conexão";
   try {
     status("Procurando o dash…");
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
@@ -130,8 +131,10 @@ async function update() {
     });
     await ctrl.startNotifications();
     const send = s => ctrl.writeValue(new TextEncoder().encode(s));
-    const write = data.writeValueWithoutResponse ? b => data.writeValueWithoutResponse(b) : b => data.writeValue(b);
+    // Envio COM confirmação de cada pedaço: o iPhone descarta pedaços "sem resposta" quando a fila enche.
+    const write = data.writeValueWithResponse ? b => data.writeValueWithResponse(b) : b => data.writeValue(b);
 
+    stage = "confirmação no dash";
     status("Confirme no dash: toque em Atualizar na tela dele");
     const ready = waitMsg(m => m === "READY", 45000);
     await send(`START ${fw.length} ${info.versao}`);
@@ -140,7 +143,8 @@ async function update() {
     const t0 = Date.now();
     for (let off = 0; off < fw.length; ) {
       const end = Math.min(off + WINDOW, fw.length);
-      const ack = waitMsg(m => m.startsWith("ACK") && parseInt(m.slice(4)) >= end, 15000);
+      stage = `envio (parou em ${Math.floor(off / fw.length * 100)}%)`;
+      const ack = waitMsg(m => m.startsWith("ACK") && parseInt(m.slice(4)) >= end, 20000);
       while (off < end) {
         const n = Math.min(chunk, end - off);
         await write(fw.subarray(off, off + n));
@@ -151,6 +155,7 @@ async function update() {
       const s = (Date.now() - t0) / 1000, rest = s / off * (fw.length - off);
       status(`Enviando… ${Math.round(off / fw.length * 100)}% (falta ~${Math.ceil(rest)} s)`);
     }
+    stage = "conferência final";
     status("Conferindo o arquivo no dash…");
     const fin = waitMsg(m => m === "DONE", 20000);
     await send("END");
@@ -159,7 +164,7 @@ async function update() {
     status("Pronto! O dash está reiniciando na versão " + info.versao + ".", "ok");
   } catch (e) {
     if (e.name === "NotFoundError") status("Nenhum dash escolhido.");
-    else status("Não deu certo: " + e.message + ". O dash continua com o programa antigo.", "err");
+    else status(`Não deu certo na etapa "${stage}": ${e.message}. O dash continua com o programa antigo.`, "err");
   } finally {
     try { device && device.gatt.connected && device.gatt.disconnect(); } catch (_) {}
     $("go").disabled = false;
