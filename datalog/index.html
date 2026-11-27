@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datalog Up TSI</title>
+<style>
+/* Layout: lista de logs e canais à esquerda; gráficos empilhados no centro; valores no cursor à direita */
+:root {
+  --bg: #0b0e12; --panel: #0f1318; --track: #11161c; --grid: #1f2730; --line: #2a333d;
+  --fg: #d7dde4; --muted: #808b96; --accent: #ff7a1a; --cursor: #ffffff;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sans: "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 13px/1.4 var(--sans); display: flex; flex-direction: column; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); }
+header .title { font-weight: 600; }
+header .title b { color: var(--accent); }
+#fname { color: var(--muted); font-family: var(--mono); font-weight: 400; margin-left: 8px; }
+#summary { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#summary b { color: var(--fg); }
+.actions { margin-left: auto; display: flex; gap: 8px; }
+button, .btn { background: #1a2129; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; font: inherit; cursor: pointer; }
+button:hover, .btn:hover { border-color: var(--accent); }
+button:focus-visible, .btn:focus-within, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+main { flex: 1; display: flex; min-height: 0; }
+.side { background: var(--panel); overflow-y: auto; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+#left { width: 330px; border-right: 1px solid var(--line); }
+#right { width: 330px; border-left: 1px solid var(--line); }
+h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+#files { display: flex; flex-direction: column; gap: 2px; max-height: 32vh; overflow-y: auto; }
+#files button { text-align: left; display: flex; justify-content: space-between; gap: 8px; border-color: transparent; background: transparent; padding: 4px 6px; }
+#files button.on { background: #1a2129; border-color: var(--accent); }
+#files small { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#filter { width: 100%; background: #1a2129; border: 1px solid var(--line); color: var(--fg); border-radius: 4px; padding: 5px 8px; font: inherit; margin-bottom: 6px; }
+#channels { display: flex; flex-direction: column; }
+.ch { display: grid; grid-template-columns: 18px 10px 1fr auto auto; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--grid); }
+.ch select.unit { max-width: 92px; }
+.ch label { cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch .u { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.ch select { background: #1a2129; color: var(--fg); border: 1px solid var(--line); border-radius: 3px; font: 11px var(--sans); padding: 1px 2px; }
+.sw { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+#center { flex: 1; min-width: 0; position: relative; overflow-y: auto; }
+#chart { display: block; width: 100%; cursor: crosshair; touch-action: none; }
+#empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 15px; text-align: center; padding: 24px; }
+#cursorTime { font-family: var(--mono); font-size: 14px; color: var(--cursor); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td { padding: 3px 4px; border-bottom: 1px solid var(--grid); vertical-align: baseline; }
+td.val { text-align: right; font-family: var(--mono); font-size: 14px; color: #fff; }
+td.unit { color: var(--muted); font-size: 11px; }
+td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.hint kbd { font-family: var(--mono); background: #1a2129; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+#menuBtn { display: none; }
+@media (max-width: 1000px) { #right { display: none; } }
+/* Celular: gráficos em tela cheia; logs e canais num painel que abre pelo botão "Canais" */
+@media (max-width: 760px) {
+  header { padding-block: 6px; gap: 4px 12px; }
+  header .title { font-size: 14px; }
+  #fname { display: block; margin: 0; font-size: 11px; }
+  #summary { font-size: 11px; gap: 10px; order: 3; width: 100%; }
+  #menuBtn { display: inline-block; }
+  .dirbtn { display: none; }
+  main { position: relative; }
+  #left { position: absolute; inset: 0; z-index: 5; width: auto; border: 0; }
+  #left:not(.open) { display: none; }
+  #files { max-height: 26vh; }
+  .ch { padding: 6px 0; }
+  .ch select { font-size: 13px; padding: 3px; }
+  input[type=checkbox] { width: 18px; height: 18px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="title"><b>Datalog</b> VW Up! TSI<span id="fname"></span></div>
+  <div id="summary"></div>
+  <div class="actions">
+    <button id="menuBtn" type="button">Canais</button>
+    <button id="fit" type="button" title="Mostrar o log inteiro (Home)">Ver tudo</button>
+  </div>
+</header>
+<main>
+  <div id="left" class="side">
+    <section id="phoneSec" hidden>
+      <h2>Gravações do celular</h2>
+      <div id="phoneLogs" style="display:flex;flex-direction:column;gap:2px"></div>
+    </section>
+    <section>
+      <h2>Logs</h2>
+      <div class="row">
+        <label class="btn dirbtn">Escolher pasta logs<input type="file" id="dir" webkitdirectory hidden></label>
+        <label class="btn">Abrir arquivo<input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" multiple hidden></label>
+      </div>
+      <div id="files" style="margin-top:8px"></div>
+    </section>
+    <section>
+      <h2>Canais <span id="chCount"></span></h2>
+      <input id="filter" type="search" placeholder="Filtrar canais…">
+      <div class="row" style="margin-bottom:6px">
+        <button id="allSep" type="button" title="Cada canal marcado em um gráfico próprio">Um por gráfico</button>
+        <button id="none" type="button">Limpar</button>
+      </div>
+      <div id="channels"></div>
+      <p class="hint" style="margin-top:6px">Marque os canais para mostrar. Em "Gráf." escolha o mesmo número para sobrepor canais no mesmo gráfico.</p>
+    </section>
+  </div>
+  <div id="center">
+    <canvas id="chart"></canvas>
+    <div id="empty">Clique em "Escolher pasta logs" e selecione a pasta logs do projeto,<br>ou arraste um arquivo .csv para cá.<br>No celular: toque em "Canais" e depois em "Abrir arquivo".</div>
+  </div>
+  <div id="right" class="side">
+    <section>
+      <h2>Cursor</h2>
+      <div id="cursorTime">–</div>
+    </section>
+    <section>
+      <h2>Valor · mín / máx na janela</h2>
+      <table id="values"></table>
+    </section>
+    <p class="hint">Bordas da janela laranja: ajustar o trecho · Arrastar: mover · <kbd>Shift</kbd>+arrastar: selecionar trecho · Duplo clique: ver tudo · <kbd>←</kbd><kbd>→</kbd>: amostra a amostra</p>
+  </div>
+</main>
+<script>
+// Canais conhecidos (data/signals.yaml). Logs novos trazem a unidade no cabeçalho ("rpm [rpm]");
+// esta tabela só completa nomes e unidades de logs antigos.
+const KNOWN = {
+  rpm: ["Rotação", "rpm"], velocidade: ["Velocidade", "km/h"], carga: ["Carga do motor", "%"],
+  borboleta: ["Borboleta", "%"], pedal: ["Pedal do acelerador", "%"], avanco: ["Avanço de ignição", "°"],
+  map: ["Pressão no coletor (MAP)", "kPa"], pressao_turbo: ["Pressão do turbo", "kPa"], baro: ["Pressão atmosférica", "kPa"],
+  pressao_comb: ["Pressão de combustível (rail)", "bar"], maf: ["Fluxo de ar (MAF)", "g/s"],
+  temp_liquido: ["Temp. do líquido", "°C"], temp_admissao: ["Temp. do ar de admissão", "°C"], temp_oleo: ["Temp. do óleo", "°C"],
+  temp_ambiente: ["Temp. ambiente", "°C"], temp_catalisador: ["Temp. do catalisador", "°C"],
+  malha: ["Malha (2=fechada)", ""], trim_curto: ["Fuel trim curto (STFT)", "%"], trim_longo: ["Fuel trim longo (LTFT)", "%"],
+  lambda_sonda1: ["Sonda pré-cat (lambda)", "λ"], lambda_sonda1_b: ["Sonda pré-cat (lambda) B", "λ"],
+  sonda1_tensao: ["Sonda pré-cat (tensão)", "V"], sonda2_tensao: ["Sonda pós-cat (tensão)", "V"],
+  lambda_alvo: ["Lambda comandada", "λ"], etanol: ["Etanol no combustível", "%"], tensao_ecu: ["Tensão na ECU", "V"],
+  nivel_comb: ["Nível de combustível", "%"], tempo_ligado: ["Tempo de motor ligado", "s"],
+};
+// Para colunas desconhecidas: unidade deduzida pelo nome
+const GUESS = [[/rpm|rota/i, "rpm"], [/temp/i, "°C"], [/lambda/i, "λ"], [/tens|volt/i, "V"],
+  [/press|map|baro/i, "kPa"], [/veloc|speed/i, "km/h"], [/trim|carga|borbo|pedal|%/i, "%"], [/avan/i, "°"]];
+// Nomes do datalogger do celular (dash pelo Bluetooth): "RPM (rpm)", "TURBO (bar)"...
+const DASH_LABELS = {
+  "RPM": "Rotação", "TURBO": "Turbo (relativo)", "SONDA GERAL": "Sonda (lambda)", "TEMP. MOTOR": "Temp. do motor",
+  "IAT": "Temp. do ar de admissão", "SONDA ALVO": "Lambda comandada", "CORREÇÃO COMB.": "Fuel trim curto (STFT)",
+  "CORREÇÃO LONG.": "Fuel trim longo (LTFT)", "PRESSÃO COMB.": "Pressão de combustível (rail)",
+};
+const DEFAULT_ON = ["rpm", "map", "pressao_comb", "lambda_sonda1", "trim_curto", "trim_longo", "temp_liquido",
+  "RPM", "TURBO", "SONDA GERAL", "SONDA ALVO", "CORREÇÃO COMB.", "CORREÇÃO LONG.", "TEMP. MOTOR", "IAT"];
+const OVERLAY = { trim_longo: "trim_curto", baro: "map", temp_admissao: "temp_liquido",
+  "SONDA ALVO": "SONDA GERAL", "CORREÇÃO LONG.": "CORREÇÃO COMB.", "IAT": "TEMP. MOTOR" };
+const COLORS = ["#ff7a1a", "#4cc9f0", "#7ee081", "#f4e04d", "#c58cff", "#ff5d73", "#5ad1c4", "#ff9fd8",
+  "#9db4ff", "#ffd29d", "#b8f28b", "#f08bf0"];
+const GAP_BREAK = 2.0, PADL = 62, PADR = 16, AXIS = 26, OV = 46, GAP = 6, MIN_TRACK = 64;
+
+const $ = id => document.getElementById(id);
+const cv = $("chart"), ctx = cv.getContext("2d"), center = $("center");
+let S = null, FILES = [];
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento: tudo bem */ } },
+};
+
+function describe(raw) {
+  const m = raw.match(/^(.*?)\s*[\[(]([^\])]*)[\])]\s*$/);
+  const name = (m ? m[1] : raw).trim();
+  const k = KNOWN[name];
+  let unit = m ? m[2].trim() : k ? k[1] : "";
+  if (!m && !k) for (const [re, u] of GUESS) if (re.test(name)) { unit = u; break; }
+  return { name, label: k ? k[0] : DASH_LABELS[name] || name.replace(/_/g, " "), unit };
+}
+
+// Conversões a partir da unidade gravada no log: unidade de origem -> { unidade de destino: função }
+const CONV = {
+  "kPa":  { "kPa": x => x, "bar": x => x / 100, "psi": x => x * 0.1450377, "mbar": x => x * 10, "kgf/cm²": x => x * 0.0101972 },
+  "bar":  { "bar": x => x, "kPa": x => x * 100, "psi": x => x * 14.50377, "MPa": x => x / 10, "kgf/cm²": x => x * 1.019716 },
+  "mbar": { "mbar": x => x, "kPa": x => x / 10, "bar": x => x / 1000, "psi": x => x * 0.01450377 },
+  "°C":   { "°C": x => x, "°F": x => x * 9 / 5 + 32, "K": x => x + 273.15 },
+  "km/h": { "km/h": x => x, "mph": x => x * 0.6213712, "m/s": x => x / 3.6 },
+  "λ":    { "λ": x => x, "AFR gasolina": x => x * 14.7, "AFR etanol": x => x * 9.0, "AFR E27": x => x * 13.2 },
+  "g/s":  { "g/s": x => x, "kg/h": x => x * 3.6, "lb/min": x => x * 0.1322774 },
+  "s":    { "s": x => x, "min": x => x / 60 },
+};
+
+function setRange(c) {
+  let lo = Infinity, hi = -Infinity;
+  for (const x of c.vals) if (x !== null) { if (x < lo) lo = x; if (x > hi) hi = x; }
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const p = (hi - lo) * 0.08;
+  c.lo = lo - p; c.hi = hi + p;
+}
+
+function applyUnit(c, unit) {
+  const f = (CONV[c.baseUnit] || {})[unit];
+  if (!f) return;
+  c.vals = c.raw.map(x => (x === null ? null : f(x)));
+  c.unit = unit;
+  setRange(c);
+}
+
+function parseCSV(text, file) {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error("arquivo sem dados");
+  const sep = lines[0].includes(";") && !lines[0].includes(",") ? ";" : ",";
+  const head = lines[0].split(sep).map(s => s.trim().replace(/^"|"$/g, ""));
+  const cols = head.slice(1).map(describe);
+  const t = [], clock = [], v = cols.map(() => []);
+  let t0 = null;
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(sep);
+    // 1ª coluna: segundos ("12.5" ou "12,5", datalogger do celular) ou data/hora (logs do notebook)
+    const c0 = c[0].trim();
+    let ms = /^-?\d+([.,]\d+)?$/.test(c0) ? parseFloat(c0.replace(",", ".")) * 1000 : Date.parse(c0);
+    if (!Number.isFinite(ms)) continue;
+    if (t0 === null) t0 = ms;
+    t.push((ms - t0) / 1000);
+    clock.push(/T/.test(c[0]) ? c[0].slice(11, 22) : "");
+    cols.forEach((_, j) => { const x = parseFloat((c[j + 1] || "").replace(",", ".")); v[j].push(Number.isFinite(x) ? x : null); });
+  }
+  if (!t.length) throw new Error("nenhuma linha com horário válido");
+  const channels = [];
+  cols.forEach((col, j) => {
+    const vals = v[j];
+    if (!vals.some(x => x !== null)) return;        // coluna sem nenhum número
+    const c = { ...col, baseUnit: col.unit, raw: vals, vals, track: null };
+    setRange(c);
+    channels.push(c);
+  });
+  channels.forEach((c, i) => (c.color = COLORS[i % COLORS.length]));
+  return { file, t, clock, channels, end: t[t.length - 1] || 1 };
+}
+
+function load(data) {
+  S = data;
+  S.view = [0, S.end]; S.cur = 0;
+  // seleção: a última usada (se os canais existirem) ou um conjunto padrão
+  const saved = store.get("datalog-tracks") || {};
+  const byName = Object.fromEntries(S.channels.map(c => [c.name, c]));
+  const hasSaved = Object.keys(saved).some(n => byName[n]);
+  if (hasSaved) for (const [n, tr] of Object.entries(saved)) { if (byName[n]) byName[n].track = tr; }
+  else {
+    let next = 1;
+    for (const n of DEFAULT_ON) if (byName[n] && !OVERLAY[n]) byName[n].track = next++;
+    for (const [n, base] of Object.entries(OVERLAY)) if (byName[n] && byName[base] && DEFAULT_ON.includes(n)) byName[n].track = byName[base].track;
+    if (next === 1) S.channels.slice(0, 4).forEach((c, i) => (c.track = i + 1));
+  }
+  const units = store.get("datalog-units") || {};
+  for (const c of S.channels) if (units[c.name]) applyUnit(c, units[c.name]);
+  compactTracks();
+  $("fname").textContent = S.file;
+  $("empty").hidden = true;
+  const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  $("summary").innerHTML = `<span>Duração <b>${mmss(S.end)}</b></span><span>Amostras <b>${S.t.length}</b></span>` +
+    `<span>Taxa <b>${(S.t.length / Math.max(S.end, 1e-6)).toFixed(1)}/s</b></span><span>Canais <b>${S.channels.length}</b></span>`;
+  document.querySelectorAll("#files button").forEach(b => b.classList.toggle("on", b.dataset.name === S.file));
+  buildChannelList();
+  draw();
+}
+
+function compactTracks() {
+  const used = [...new Set(S.channels.filter(c => c.track).map(c => c.track))].sort((a, b) => a - b);
+  const map = Object.fromEntries(used.map((t, i) => [t, i + 1]));
+  S.channels.forEach(c => { if (c.track) c.track = map[c.track]; });
+  S.nTracks = used.length;
+  store.set("datalog-tracks", Object.fromEntries(S.channels.filter(c => c.track).map(c => [c.name, c.track])));
+}
+
+function buildChannelList() {
+  const box = $("channels"), q = $("filter").value.trim().toLowerCase();
+  box.innerHTML = "";
+  $("chCount").textContent = `(${S.channels.filter(c => c.track).length}/${S.channels.length})`;
+  S.channels.forEach((c, i) => {
+    if (q && !(c.label + " " + c.name + " " + c.unit).toLowerCase().includes(q)) return;
+    const row = document.createElement("div");
+    row.className = "ch";
+    const id = "c" + i;
+    let opts = c.track ? "" : '<option selected>–</option>';
+    for (let k = 1; k <= S.nTracks + 1; k++) opts += `<option value="${k}" ${c.track === k ? "selected" : ""}>${k > S.nTracks ? "novo" : k}</option>`;
+    const conv = CONV[c.baseUnit];
+    const unitCtl = conv
+      ? `<select class="unit" title="Unidade">${Object.keys(conv).map(u => `<option ${u === c.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`
+      : `<span class="u">${c.unit}</span>`;
+    row.innerHTML = `<input type="checkbox" id="${id}" ${c.track ? "checked" : ""}><span class="sw" style="background:${c.color}"></span>` +
+      `<label for="${id}" title="${c.name}">${c.label}</label>${unitCtl}` +
+      `<select class="track" title="Gráfico" ${c.track ? "" : "disabled"}>${opts}</select>`;
+    const us = row.querySelector("select.unit");
+    if (us) us.addEventListener("change", e => {
+      applyUnit(c, e.target.value);
+      const saved = store.get("datalog-units") || {};
+      saved[c.name] = e.target.value;
+      store.set("datalog-units", saved);
+      draw();
+    });
+    row.querySelector("input").addEventListener("change", e => {
+      c.track = e.target.checked ? S.nTracks + 1 : null;
+      compactTracks(); buildChannelList(); draw();
+    });
+    row.querySelector("select.track").addEventListener("change", e => {
+      c.track = +e.target.value; compactTracks(); buildChannelList(); draw();
+    });
+    box.appendChild(row);
+  });
+}
+
+function lowerBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; }
+function nearest(x) { const i = lowerBound(S.t, x); if (i <= 0) return 0; if (i >= S.t.length) return S.t.length - 1; return x - S.t[i - 1] < S.t[i] - x ? i - 1 : i; }
+function fmt(x, c) {
+  if (x === null || x === undefined) return "–";
+  if (c && c.unit === "λ") return x.toFixed(3);
+  const a = Math.abs(x);
+  return a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2);
+}
+function niceStep(span, target) {
+  const raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+const cssCache = {};
+function css(v) { return cssCache[v] || (cssCache[v] = getComputedStyle(document.documentElement).getPropertyValue(v).trim()); }
+
+function layout() {
+  const tracks = [];
+  for (let k = 1; k <= S.nTracks; k++) tracks.push({ ch: S.channels.filter(c => c.track === k) });
+  const n = Math.max(tracks.length, 1);
+  const H = Math.max(center.clientHeight, n * MIN_TRACK + (n - 1) * GAP + AXIS + OV + GAP);
+  cv.style.height = H + "px";
+  const avail = H - AXIS - OV - GAP, th = (avail - (n - 1) * GAP) / n;
+  tracks.forEach((tr, i) => {
+    tr.y = i * (th + GAP); tr.h = th;
+    // canais sobrepostos com a mesma unidade dividem a escala; unidades diferentes têm escala própria
+    const byUnit = {};
+    for (const c of tr.ch) (byUnit[c.unit] = byUnit[c.unit] || []).push(c);
+    for (const list of Object.values(byUnit)) {
+      const lo = Math.min(...list.map(c => c.lo)), hi = Math.max(...list.map(c => c.hi));
+      list.forEach(c => { c.vlo = lo; c.vhi = hi; });
+    }
+  });
+  return { W: cv.clientWidth, H, tracks, plotW: cv.clientWidth - PADL - PADR, axisY: avail, ovY: H - OV };
+}
+
+function draw() {
+  if (!S) return;
+  const L = layout(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(L.W * dpr); cv.height = Math.round(L.H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = css("--bg"); ctx.fillRect(0, 0, L.W, L.H);
+  const [a, b] = S.view, X = t => PADL + (t - a) / (b - a) * L.plotW;
+  const i0 = Math.max(0, lowerBound(S.t, a) - 1), i1 = Math.min(S.t.length - 1, lowerBound(S.t, b) + 1);
+
+  if (!L.tracks.length) {
+    ctx.fillStyle = css("--muted"); ctx.font = "14px " + css("--sans"); ctx.textAlign = "center";
+    ctx.fillText("Marque um ou mais canais na lista à esquerda.", L.W / 2, 60);
+  }
+  for (const tr of L.tracks) {
+    const Y = (c, x) => tr.y + tr.h - (x - c.vlo) / (c.vhi - c.vlo) * tr.h;
+    ctx.fillStyle = css("--track"); ctx.fillRect(PADL, tr.y, L.plotW, tr.h);
+    // grade e escala do primeiro canal do gráfico
+    const c0 = tr.ch[0];
+    const step = niceStep(c0.vhi - c0.vlo, Math.max(2, Math.floor(tr.h / 32)));
+    const dec = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
+    ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1; ctx.font = "11px " + css("--mono");
+    ctx.fillStyle = c0.color; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (let v = Math.ceil(c0.vlo / step) * step; v <= c0.vhi; v += step) {
+      const y = Math.round(Y(c0, v)) + 0.5;
+      if (y < tr.y + 6 || y > tr.y + tr.h - 4) continue;
+      ctx.beginPath(); ctx.moveTo(PADL, y); ctx.lineTo(PADL + L.plotW, y); ctx.stroke();
+      ctx.fillText((Math.abs(v) < step / 1e6 ? 0 : v).toFixed(dec), PADL - 6, y);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(PADL, tr.y, L.plotW, tr.h); ctx.clip();
+    for (const c of tr.ch) {
+      ctx.strokeStyle = c.color; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.beginPath();
+      let pen = false;
+      for (let i = i0; i <= i1; i++) {
+        const x = c.vals[i];
+        if (x === null || (i > i0 && S.t[i] - S.t[i - 1] > GAP_BREAK)) { pen = false; if (x === null) continue; }
+        const px = X(S.t[i]), py = Y(c, x);
+        if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    // nomes e valores no cursor
+    ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = "12px " + css("--mono");
+    let tx = PADL + 6;
+    for (const c of tr.ch) {
+      const txt = `${c.label} ${fmt(c.vals[S.cur], c)} ${c.unit}`.trim();
+      const w = ctx.measureText(txt).width;
+      ctx.fillStyle = "rgba(11,14,18,.82)"; ctx.fillRect(tx - 3, tr.y + 3, w + 6, 16);
+      ctx.fillStyle = c.color; ctx.fillText(txt, tx, tr.y + 5);
+      tx += w + 10;
+    }
+  }
+
+  // eixo de tempo
+  ctx.fillStyle = css("--muted"); ctx.strokeStyle = css("--grid"); ctx.font = "11px " + css("--mono");
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  const tStep = niceStep(b - a, Math.max(2, Math.floor(L.plotW / 90)));
+  for (let t = Math.ceil(a / tStep) * tStep; t <= b; t += tStep) {
+    const x = Math.round(X(t)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, L.axisY); ctx.lineTo(x, L.axisY + 4); ctx.stroke();
+    ctx.fillText(t.toFixed(tStep < 1 ? 1 : 0) + " s", x, L.axisY + 6);
+  }
+
+  // cursor
+  const ct = S.t[S.cur];
+  if (ct >= a && ct <= b && L.tracks.length) {
+    const x = Math.round(X(ct)) + 0.5;
+    ctx.strokeStyle = css("--cursor"); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, L.axisY); ctx.stroke(); ctx.setLineDash([]);
+    // tempo do cursor no eixo (útil no celular, onde o painel da direita fica oculto)
+    const tl = ct.toFixed(2) + " s";
+    ctx.font = "11px " + css("--mono");
+    const tw = ctx.measureText(tl).width + 8, tlx = Math.min(Math.max(x - tw / 2, PADL), PADL + L.plotW - tw);
+    ctx.fillStyle = css("--cursor"); ctx.fillRect(tlx, L.axisY + 2, tw, 16);
+    ctx.fillStyle = css("--bg"); ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(tl, tlx + 4, L.axisY + 4);
+    for (const tr of L.tracks) for (const c of tr.ch) {
+      const v = c.vals[S.cur]; if (v === null) continue;
+      ctx.fillStyle = c.color; ctx.beginPath();
+      ctx.arc(x, tr.y + tr.h - (v - c.vlo) / (c.vhi - c.vlo) * tr.h, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // visão geral: primeiro canal visível (ou o primeiro do log)
+  const oc = (L.tracks[0] && L.tracks[0].ch[0]) || S.channels[0];
+  const oy = L.ovY + 6, oh = OV - 10, OX = t => PADL + t / S.end * L.plotW;
+  ctx.fillStyle = css("--track"); ctx.fillRect(PADL, oy, L.plotW, oh);
+  ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.beginPath();
+  let pen = false;
+  oc.vals.forEach((v, i) => {
+    if (v === null || (i && S.t[i] - S.t[i - 1] > GAP_BREAK)) { pen = false; if (v === null) return; }
+    const px = OX(S.t[i]), py = oy + oh - (v - oc.lo) / (oc.hi - oc.lo) * oh;
+    if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+  });
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,122,26,.18)"; ctx.strokeStyle = css("--accent");
+  ctx.fillRect(OX(a), oy, OX(b) - OX(a), oh); ctx.strokeRect(OX(a) + .5, oy + .5, OX(b) - OX(a) - 1, oh - 1);
+  ctx.fillStyle = css("--accent");  // alças para arrastar as bordas
+  ctx.fillRect(OX(a) - 2, oy + oh / 2 - 9, 4, 18); ctx.fillRect(OX(b) - 2, oy + oh / 2 - 9, 4, 18);
+  if (S.sel) {
+    ctx.fillStyle = "rgba(255,255,255,.12)";
+    ctx.fillRect(Math.min(X(S.sel[0]), X(S.sel[1])), 0, Math.abs(X(S.sel[1]) - X(S.sel[0])), L.axisY);
+  }
+  S.L = L;
+  updatePanel();
+}
+
+function updatePanel() {
+  const i = S.cur, [a, b] = S.view;
+  $("cursorTime").textContent = `${S.t[i].toFixed(2)} s` + (S.clock[i] ? ` · ${S.clock[i]}` : "");
+  const k0 = lowerBound(S.t, a), k1 = Math.max(k0, lowerBound(S.t, b) - 1);
+  let html = "";
+  for (const tr of S.L.tracks) for (const c of tr.ch) {
+    let lo = Infinity, hi = -Infinity;
+    for (let k = k0; k <= k1; k++) { const x = c.vals[k]; if (x !== null) { if (x < lo) lo = x; if (x > hi) hi = x; } }
+    html += `<tr><td><span class="sw" style="background:${c.color}"></span></td><td>${c.label}</td>` +
+      `<td class="val">${fmt(c.vals[i], c)}</td><td class="unit">${c.unit}</td>` +
+      `<td class="mm">${isFinite(lo) ? fmt(lo, c) + " / " + fmt(hi, c) : "–"}</td></tr>`;
+  }
+  $("values").innerHTML = html;
+}
+
+// ---- navegação
+function setView(a, b) {
+  const minSpan = Math.min(S.end, 1);
+  if (b - a < minSpan) { const c = (a + b) / 2; a = c - minSpan / 2; b = c + minSpan / 2; }
+  if (b - a > S.end) { a = 0; b = S.end; }
+  if (a < 0) { b -= a; a = 0; }
+  if (b > S.end) { a -= b - S.end; b = S.end; }
+  S.view = [Math.max(0, a), b];
+  draw();
+}
+const tAt = x => S.view[0] + (x - PADL) / S.L.plotW * (S.view[1] - S.view[0]);
+let drag = null;
+cv.addEventListener("pointerdown", e => {
+  if (!S) return;
+  cv.setPointerCapture(e.pointerId);
+  const touch = e.pointerType === "touch";
+  if (e.offsetY >= S.L.ovY) {
+    const edge = ovEdge(e.offsetX, touch ? 24 : 7);
+    if (edge) { drag = { mode: edge }; return; }  // arrasta só a extremidade clicada
+    drag = { mode: "ov" }; moveOverview(e.offsetX); return;
+  }
+  if (touch) {  // no celular, arrastar o dedo no gráfico move o cursor
+    drag = { mode: "scrub" };
+    if (e.offsetX >= PADL) { S.cur = nearest(tAt(e.offsetX)); draw(); }
+    return;
+  }
+  drag = { mode: e.shiftKey ? "sel" : "pan", x: e.offsetX, view: S.view.slice(), t: tAt(e.offsetX) };
+});
+cv.addEventListener("pointermove", e => {
+  if (!S) return;
+  if (drag && drag.mode === "ov") return moveOverview(e.offsetX);
+  if (drag && (drag.mode === "ovL" || drag.mode === "ovR")) {
+    const t = Math.max(0, Math.min(S.end, (e.offsetX - PADL) / S.L.plotW * S.end));
+    const minSpan = Math.min(S.end, 1), [a, b] = S.view;
+    S.view = drag.mode === "ovL" ? [Math.min(t, b - minSpan), b] : [a, Math.max(t, a + minSpan)];
+    return draw();
+  }
+  cv.style.cursor = e.offsetY >= S.L.ovY ? (ovEdge(e.offsetX) ? "ew-resize" : "pointer") : "crosshair";
+  if (drag && drag.mode === "pan") {
+    const dt = (e.offsetX - drag.x) / S.L.plotW * (drag.view[1] - drag.view[0]);
+    setView(drag.view[0] - dt, drag.view[1] - dt);
+  } else if (drag && drag.mode === "sel") S.sel = [drag.t, tAt(e.offsetX)];
+  if (e.offsetY < S.L.ovY && e.offsetX >= PADL) { S.cur = nearest(tAt(e.offsetX)); draw(); }
+});
+cv.addEventListener("pointerup", () => {
+  if (drag && drag.mode === "sel" && S.sel) {
+    const [s0, s1] = S.sel; S.sel = null;
+    if (s1 !== s0) setView(Math.min(s0, s1), Math.max(s0, s1)); else draw();
+  }
+  drag = null;
+});
+// Perto (7 px) de uma borda da janela laranja na visão geral? Devolve "ovL", "ovR" ou null.
+function ovEdge(x, tol = 7) {
+  const OX = t => PADL + t / S.end * S.L.plotW;
+  const dl = Math.abs(x - OX(S.view[0])), dr = Math.abs(x - OX(S.view[1]));
+  if (Math.min(dl, dr) > tol) return null;
+  return dl <= dr ? "ovL" : "ovR";
+}
+function moveOverview(x) { const t = (x - PADL) / S.L.plotW * S.end, span = S.view[1] - S.view[0]; setView(t - span / 2, t + span / 2); }
+cv.addEventListener("dblclick", () => S && setView(0, S.end));
+$("fit").addEventListener("click", () => S && setView(0, S.end));
+window.addEventListener("keydown", e => {
+  if (!S || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const [a, b] = S.view, c = S.t[S.cur];
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    S.cur = Math.max(0, Math.min(S.t.length - 1, S.cur + (e.key === "ArrowRight" ? 1 : -1)));
+    const t = S.t[S.cur];
+    if (t < a || t > b) setView(t - (b - a) / 2, t + (b - a) / 2); else draw();
+    e.preventDefault();
+  } else if (e.key === "+" || e.key === "=") setView(c - (c - a) * 0.8, c + (b - c) * 0.8);
+  else if (e.key === "-") setView(c - (c - a) * 1.25, c + (b - c) * 1.25);
+  else if (e.key === "Home") setView(0, S.end);
+});
+window.addEventListener("resize", () => draw());
+
+// ---- canais: filtro e atalhos
+$("filter").addEventListener("input", () => S && buildChannelList());
+$("allSep").addEventListener("click", () => {
+  if (!S) return;
+  let k = 1; S.channels.forEach(c => { if (c.track) c.track = k++; });
+  compactTracks(); buildChannelList(); draw();
+});
+$("none").addEventListener("click", () => {
+  if (!S) return;
+  S.channels.forEach(c => (c.track = null)); compactTracks(); buildChannelList(); draw();
+});
+
+// ---- arquivos
+function showFiles(list) {
+  FILES = list.filter(f => /\.csv$/i.test(f.name)).sort((x, y) => y.lastModified - x.lastModified);
+  const box = $("files");
+  box.innerHTML = FILES.length ? "" : '<p class="hint">Nenhum .csv nessa pasta.</p>';
+  for (const f of FILES) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.name = f.name;
+    const d = new Date(f.lastModified);
+    b.innerHTML = `<span>${f.name.replace(/\.csv$/i, "")}</span><small>${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)} · ${Math.max(1, Math.round(f.size / 1024))} KB</small>`;
+    b.addEventListener("click", () => openFile(f));
+    box.appendChild(b);
+  }
+  if (FILES[0]) openFile(FILES[0]);
+}
+function openFile(f) {
+  if (matchMedia("(max-width: 760px)").matches) $("left").classList.remove("open");
+  f.text().then(txt => {
+    try { load(parseCSV(txt, f.name)); }
+    catch (err) { S = null; $("empty").hidden = false; $("empty").textContent = `Não consegui ler ${f.name}: ${err.message}`; cv.style.height = "0px"; }
+  });
+}
+// ---- gravações do datalogger do celular (mesmo site: lê direto do armazenamento do navegador)
+function phoneLogs() {
+  if (!window.indexedDB || location.protocol === "file:") return;
+  const r = indexedDB.open("dashlog", 1);
+  r.onupgradeneeded = () => {  // mesmo formato do datalogger (log/index.html)
+    const d = r.result;
+    d.createObjectStore("sessions", { keyPath: "id" });
+    d.createObjectStore("rows", { autoIncrement: true }).createIndex("s", "s");
+  };
+  r.onsuccess = () => {
+    const db = r.result;
+    const q = db.transaction("sessions").objectStore("sessions").getAll();
+    q.onsuccess = () => {
+      const list = q.result.filter(s => s.rows && s.names).sort((a, b) => b.id - a.id);
+      if (!list.length) return;
+      $("phoneSec").hidden = false;
+      const box = $("phoneLogs");
+      box.innerHTML = "";
+      const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+      for (const s of list) {
+        const d = new Date(s.id), label = `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}`;
+        const b = document.createElement("button");
+        b.type = "button"; b.dataset.name = "celular " + label;
+        b.style.cssText = "text-align:left;display:flex;justify-content:space-between;gap:8px;border-color:transparent;background:transparent;padding:4px 6px";
+        b.innerHTML = `<span>${label}</span><small style="color:var(--muted)">${mmss(s.dur || 0)} · ${s.rows} linhas</small>`;
+        b.addEventListener("click", () => {
+          const rq = db.transaction("rows").objectStore("rows").index("s").getAll(IDBKeyRange.only(s.id));
+          rq.onsuccess = () => {
+            const text = ["tempo (s);" + s.names.join(";"), ...rq.result.map(x => [x.t.toFixed(2), ...x.v].join(";"))].join("\n");
+            if (matchMedia("(max-width: 760px)").matches) $("left").classList.remove("open");
+            try { load(parseCSV(text, "celular " + label)); } catch (err) { $("empty").textContent = "Não consegui ler: " + err.message; }
+          };
+        });
+        box.appendChild(b);
+      }
+      const want = +new URLSearchParams(location.search).get("s");  // vindo do datalogger: abre a gravação pedida
+      const hit = [...box.children][list.findIndex(s => s.id === want)];
+      if (hit) hit.click();
+    };
+  };
+}
+phoneLogs();
+
+$("menuBtn").addEventListener("click", () => $("left").classList.toggle("open"));
+$("dir").addEventListener("change", e => showFiles([...e.target.files]));
+$("file").addEventListener("change", e => showFiles([...e.target.files]));
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => { e.preventDefault(); showFiles([...e.dataTransfer.files]); });
+cv.style.height = "0px";
+</script>
+</body>
+</html>
