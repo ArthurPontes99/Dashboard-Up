@@ -57,6 +57,13 @@ td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var
 .hint { color: var(--muted); font-size: 12px; margin: 0; }
 .hint kbd { font-family: var(--mono); background: #1a2129; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
 #menuBtn { display: none; }
+/* navegação para as outras páginas do site */
+.sitenav { display: flex; align-items: center; gap: 4px; }
+.sitenav a { color: var(--fg); text-decoration: none; padding: 5px 10px; border-radius: 6px; border: 1px solid transparent; }
+.sitenav a:hover { border-color: var(--line); background: #1a2129; }
+.sitenav .back { color: #0a84ff; font-weight: 600; font-size: 14px; }
+.sitenav .lnk { color: var(--muted); }
+@media (max-width: 760px) { .sitenav .lnk { display: none; } .sitenav .back { padding: 4px 6px 4px 0; } }
 @media (max-width: 1000px) { #right { display: none; } }
 /* Celular: gráficos em tela cheia; logs e canais num painel que abre pelo botão "Canais" */
 @media (max-width: 760px) {
@@ -78,7 +85,11 @@ td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var
 </head>
 <body>
 <header>
-  <div class="title"><b>Datalog</b> VW Up! TSI<span id="fname"></span></div>
+  <nav class="sitenav" id="sitenav">
+    <a class="back" data-href="" title="Voltar ao início">‹ <span>Início</span></a>
+    <a class="lnk" data-href="telas/">Telas</a><a class="lnk" data-href="log/">Gravar</a><a class="lnk" data-href="atualizar/">Atualizar</a>
+  </nav>
+  <div class="title"><b>Gráficos</b> VW Up! TSI<span id="fname"></span></div>
   <div id="summary"></div>
   <div class="actions">
     <button id="menuBtn" type="button">Canais</button>
@@ -616,6 +627,12 @@ function phoneLogs() {
   };
 }
 phoneLogs();
+
+// links do topo: no site usa caminhos relativos; aberto do computador (ver_log.bat) usa o endereço do site
+(function () {
+  const base = location.protocol === "file:" ? "https://arthurpontes99.github.io/Dashboard-Up/" : "../";
+  document.querySelectorAll("#sitenav a").forEach(a => (a.href = base + a.dataset.href));
+})();
 
 $("menuBtn").addEventListener("click", () => $("left").classList.toggle("open"));
 $("dir").addEventListener("change", e => showFiles([...e.target.files]));
