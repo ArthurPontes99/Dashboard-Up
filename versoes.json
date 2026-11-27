@@ -1,0 +1,65 @@
+[
+  {
+    "versao": "3.5",
+    "data": "27/11/2026",
+    "tamanho": 877296,
+    "notas": [
+      "Shift light pode ser desligado no dash e pelo celular",
+      "Versão no canto de cima da CONFIG",
+      "Site novo: página inicial e navegação"
+    ],
+    "arquivo": "versoes/3.5/firmware.bin"
+  },
+  {
+    "versao": "3.4",
+    "data": "27/11/2026",
+    "tamanho": 876992,
+    "notas": [
+      "Tela do TC sem a barra de rotação"
+    ],
+    "arquivo": "versoes/3.4/firmware.bin"
+  },
+  {
+    "versao": "3.3",
+    "data": "27/11/2026",
+    "tamanho": 876992,
+    "notas": [
+      "Sem a tela 'Aguardando ignição': telas sempre visíveis",
+      "Tela principal no formato das outras e configurável",
+      "Configurar as telas pelo celular"
+    ],
+    "arquivo": "versoes/3.3/firmware.bin"
+  },
+  {
+    "versao": "3.2",
+    "data": "27/11/2026",
+    "tamanho": 876208,
+    "notas": [
+      "Datalogger: o celular grava os dados do dash",
+      "Indicador REC no dash durante a gravação"
+    ],
+    "arquivo": "versoes/3.2/firmware.bin"
+  },
+  {
+    "versao": "3.1",
+    "data": "27/11/2026",
+    "tamanho": 874864,
+    "notas": [
+      "Modo demo na CONFIG (valores simulados)",
+      "CONFIG sem a barra de rotação"
+    ],
+    "arquivo": "versoes/3.1/firmware.bin"
+  },
+  {
+    "versao": "3.0",
+    "data": "27/11/2026",
+    "tamanho": 869216,
+    "notas": [
+      "Visual novo: barra de rotação estilo FT e pontinhos de página",
+      "Shift light: tela amarela na rotação escolhida",
+      "Páginas editáveis (segurar no meio da tela)",
+      "Atualização pelo celular via Bluetooth"
+    ],
+    "arquivo": "versoes/3.0/firmware.bin"
+  }
+]
