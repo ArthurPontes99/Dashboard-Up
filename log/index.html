@@ -290,7 +290,9 @@ $("stop").onclick = stop;
 document.addEventListener("visibilitychange", async () => {  // a trava de tela solta quando a página some
   if (session && document.visibilityState === "visible") { try { wake = await navigator.wakeLock.request("screen"); } catch (_) {} }
 });
-openDb().then(d => { db = d; renderParams(); renderSessions(); }).catch(e => status("Erro no armazenamento: " + e.message, "err"));
+renderParams();  // a lista aparece mesmo se o armazenamento demorar
+openDb().then(d => { db = d; document.documentElement.dataset.db = "ok"; renderSessions(); })
+  .catch(e => status("Erro no armazenamento: " + e.message, "err"));
 </script>
 </body>
 </html>
