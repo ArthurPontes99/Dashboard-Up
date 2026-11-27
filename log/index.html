@@ -3,92 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Datalogger Up TSI</title>
+<meta name="theme-color" content="#0a0b0e">
+<title>Gravar · Dash Up TSI</title>
+<link rel="stylesheet" href="../app.css?v=5">
 <style>
-  :root { --bg:#07080b; --card:#111318; --border:#282c34; --ink:#f4f5f7; --muted:#9097a3;
-          --blue:#0a84ff; --green:#34c759; --red:#f0302e; --off:#24282f; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink);
-         font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-         padding:20px 16px calc(24px + env(safe-area-inset-bottom)); }
-  main { max-width:520px; margin:0 auto; }
-  h1 { font-size:26px; margin:0; }
-  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:22px 0 8px; }
-  .sub { color:var(--muted); margin:2px 0 16px; }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; }
-  button { border:0; border-radius:12px; padding:14px; font-size:17px; font-weight:600; background:var(--blue); color:#fff; }
-  button.wide { width:100%; }
-  button.gray { background:var(--off); color:var(--ink); }
-  button.red { background:var(--red); }
-  button:disabled { background:var(--off); color:var(--muted); }
-  .params { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .params label { display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--border);
-                  border-radius:10px; padding:10px; font-size:14px; }
-  .params input { width:20px; height:20px; accent-color:var(--blue); }
-  .live { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
-  .tile { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 10px; text-align:center; }
-  .tile .n { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .tile .v { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; }
-  .tile .u { font-size:11px; color:var(--muted); min-height:1em; }
-  .stats { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; margin:10px 0; font-variant-numeric:tabular-nums; }
-  .rec { color:var(--red); font-weight:700; }
-  #status { min-height:1.4em; margin-top:10px; font-size:14px; }
-  .err { color:var(--red); } .ok { color:var(--green); }
-  .sess { display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--border); }
-  .sess:first-child { border-top:0; }
-  .sess .info { flex:1; font-size:14px; }
-  .sess .info small { color:var(--muted); display:block; }
-  .sess button { padding:10px 12px; font-size:14px; }
-  .hint { color:var(--muted); font-size:13px; }
-  a { color:var(--blue); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; }
+  .chip span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
+               background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); cursor: pointer; user-select: none; }
+  .chip input:checked + span { background: var(--blue-soft); border-color: rgba(10, 132, 255, .6); color: #cfe5ff; }
+  .chip input:checked + span::before { content: "✓"; font-size: 12px; }
+  .live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lv { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; }
+  .lv .n { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .lv .v { font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .lv .u { font-size: 11px; color: var(--faint); min-height: 1.2em; }
+  .recbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .recdot { width: 12px; height: 12px; border-radius: 50%; background: var(--red); animation: pulse 1.2s infinite; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .sess-actions { display: flex; gap: 6px; }
 </style>
 </head>
-<body>
-<main>
-  <h1>Datalogger Up TSI</h1>
-  <p class="sub">Grava no celular os dados lidos pelo dash · <a href="../datalog/">gráficos</a> · <a href="../telas/">telas</a> ·<a href="../">atualizar o dash</a></p>
+<body data-page="gravar" data-base="../" data-ble="1">
+<main class="page">
+  <h1 class="page-title">Gravar</h1>
+  <p class="page-sub">Grava no celular os dados que o dash lê do carro.</p>
+  <div id="msg" hidden></div>
 
   <div id="setup">
-    <h2>Parâmetros (até 12)</h2>
-    <div class="params" id="params"></div>
-    <p class="hint">Quanto menos parâmetros, mais leituras por segundo.</p>
-    <button class="wide" id="start">Conectar e gravar</button>
+    <h2 class="section-title">Dados para gravar <small id="selCount"></small></h2>
+    <div class="card"><div class="chips" id="params"></div></div>
+    <p class="small muted" style="margin:8px 4px 0">Até 12. Quanto menos dados, mais leituras por segundo.</p>
+    <div class="sticky-action"><button class="btn block danger" id="start"><span style="width:12px;height:12px;border-radius:50%;background:#fff"></span>Conectar e gravar</button></div>
   </div>
 
   <div id="running" hidden>
-    <h2><span class="rec">● REC</span> gravando</h2>
-    <div class="live" id="live"></div>
-    <div class="stats"><span id="elapsed">0:00</span><span id="rows">0 linhas</span><span id="rate">0 /s</span></div>
-    <button class="wide red" id="stop">Parar gravação</button>
+    <div class="card">
+      <div class="recbar"><span class="recdot"></span><b>Gravando</b><span class="muted small" style="margin-left:auto" id="since"></span></div>
+      <div class="live" id="live"></div>
+      <div class="stats">
+        <div class="stat"><b id="elapsed">0:00</b><span>Tempo</span></div>
+        <div class="stat"><b id="rows">0</b><span>Linhas</span></div>
+        <div class="stat"><b id="rate">0</b><span>Por segundo</span></div>
+      </div>
+      <button class="btn block secondary" id="stop">Parar gravação</button>
+    </div>
+    <p class="small muted" style="margin:10px 4px">Mantenha esta página aberta e a tela ligada: com a tela apagada o iPhone pausa a gravação.</p>
   </div>
-  <div id="status"></div>
 
-  <h2>Gravações neste celular</h2>
-  <div class="card" id="sessions"><span class="hint">Nenhuma ainda.</span></div>
-
-  <p class="hint">Abra pelo app <b>Bluefy</b> no iPhone. Mantenha esta página aberta e a tela ligada durante
-  a gravação (com a tela apagada o iPhone pausa a página). As gravações ficam guardadas neste celular até você apagar;
-  use <b>Exportar</b> para salvar o arquivo CSV (abre no Excel).</p>
+  <h2 class="section-title">Gravações neste celular</h2>
+  <div class="card flush" id="sessions"></div>
 </main>
+<script src="../app.js?v=5"></script>
 <script>
-const SVC  = "6e7a0001-5d1c-4b8e-9f3a-2c4d0a1b7e01";
-const CTRL = "6e7a0002-5d1c-4b8e-9f3a-2c4d0a1b7e01";
-const INFO = "6e7a0004-5d1c-4b8e-9f3a-2c4d0a1b7e01";
-const LOG  = "6e7a0005-5d1c-4b8e-9f3a-2c4d0a1b7e01";
-// Mesma ordem do PARAMS no firmware (main.cpp)
-const PARAMS = [
-  ["RPM", "rpm"], ["TURBO", "bar"], ["SONDA GERAL", "λ"], ["TEMP. MOTOR", "°C"], ["IAT", "°C"],
-  ["VELOCIDADE", "km/h"], ["MARCHA", ""], ["AVANÇO IGN.", "graus"], ["TPS", "%"], ["TEMPO LIG.", "s"],
-  ["MAP ABS", "bar"], ["PRESSÃO COMB.", "bar"], ["SONDA ALVO", "λ"], ["CORREÇÃO COMB.", "%"],
-  ["CORREÇÃO LONG.", "%"], ["MALHA FECHADA", "código"], ["% ETANOL", "%"], ["COMBUSTÍVEL", "código"],
-  ["BATERIA", "V"], ["FALHAS", ""],
-];
+const { Dash, notice, bleError, PARAMS } = App;
+const $ = id => document.getElementById(id);
 const colName = p => PARAMS[p][1] ? `${PARAMS[p][0]} (${PARAMS[p][1]})` : PARAMS[p][0];
 const DEFAULT = [0, 1, 2, 3, 4, 5, 8];
 const MAX = 12;
-const $ = id => document.getElementById(id);
+const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-// ---------- armazenamento (IndexedDB: sobrevive a recarregar a página)
+// ---------- armazenamento (IndexedDB: sobrevive a recarregar a página; o visualizador lê o mesmo)
 let db;
 function openDb() {
   return new Promise((res, rej) => {
@@ -105,48 +84,38 @@ function openDb() {
 const tx = (store, mode) => db.transaction(store, mode).objectStore(store);
 const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
-// ---------- seleção de parâmetros
+// ---------- escolha dos dados
 function loadSel() {
   try { const s = JSON.parse(localStorage.getItem("dashlog.sel")); if (Array.isArray(s) && s.length) return s; } catch (_) {}
   return DEFAULT;
 }
+const selected = () => [...$("params").querySelectorAll("input:checked")].map(x => +x.value);
 function renderParams() {
   const sel = loadSel();
-  $("params").innerHTML = "";
-  PARAMS.forEach(([name], i) => {
-    const l = document.createElement("label");
-    l.innerHTML = `<input type="checkbox" value="${i}" ${sel.includes(i) ? "checked" : ""}> ${name}`;
-    $("params").appendChild(l);
-  });
+  $("params").innerHTML = PARAMS.map(([name], i) =>
+    `<label class="chip"><input type="checkbox" value="${i}" ${sel.includes(i) ? "checked" : ""}><span>${name}</span></label>`).join("");
+  $("selCount").textContent = `${sel.length}/${MAX}`;
   $("params").addEventListener("change", e => {
-    const chosen = [...$("params").querySelectorAll("input:checked")].map(x => +x.value);
-    if (chosen.length > MAX) { e.target.checked = false; status(`No máximo ${MAX} parâmetros.`, "err"); return; }
+    const chosen = selected();
+    if (chosen.length > MAX) { e.target.checked = false; notice($("msg"), "warn", `No máximo ${MAX} dados por gravação.`); return; }
     try { localStorage.setItem("dashlog.sel", JSON.stringify(chosen)); } catch (_) {}
-    status("");
+    $("selCount").textContent = `${chosen.length}/${MAX}`;
+    notice($("msg"), "", "");
   });
 }
-const selected = () => [...$("params").querySelectorAll("input:checked")].map(x => +x.value);
-
-function status(t, cls) { $("status").textContent = t; $("status").className = cls || ""; }
-const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // ---------- gravação
-let device = null, ctrl = null, session = null, rows = 0, stopping = false, wake = null;
+let session = null, rows = 0, stopping = false, wake = null, logCh = null;
 let segBase = 0, lastT = 0, rateRows = [], buffer = [];
 
-async function connect() {
-  status("Conectando…");
-  const server = await device.gatt.connect();
-  const svc = await server.getPrimaryService(SVC);
-  ctrl = await svc.getCharacteristic(CTRL);
-  const info = new TextDecoder().decode(await (await svc.getCharacteristic(INFO)).readValue());
-  if (!info.includes("log=1")) throw new Error("o dash precisa da versão 3.2 ou mais nova (atualize primeiro)");
-  const log = await svc.getCharacteristic(LOG);
-  log.addEventListener("characteristicvaluechanged", onLine);
-  await log.startNotifications();
+async function attach() {  // liga o recebimento das linhas e manda o dash começar
+  if (!Dash.info.log) throw new Error("o dash precisa da versão 3.2 ou mais nova. Atualize primeiro na aba Atualizar");
+  logCh = await Dash.char("log");
+  logCh.addEventListener("characteristicvaluechanged", onLine);
+  await logCh.startNotifications();
   segBase = lastT;  // nova sequência: o relógio do dash recomeça do zero
-  await ctrl.writeValue(new TextEncoder().encode("LOG " + session.params.join(",")));
-  status("Gravando", "ok");
+  await Dash.send("LOG " + session.params.join(","));
+  notice($("msg"), "", "");
 }
 
 function onLine(ev) {
@@ -157,66 +126,64 @@ function onLine(ev) {
   buffer.push({ s: session.id, t, v: vals });
   rows++;
   rateRows.push(Date.now());
-  vals.forEach((v, i) => { const el = $("v" + i); if (el) el.textContent = v === "" ? "-" : v; });
+  vals.forEach((v, i) => { const el = $("v" + i); if (el) el.textContent = v === "" ? "–" : v; });
 }
 
-// grava o que chegou a cada segundo (menos trabalho para o celular)
-setInterval(async () => {
+setInterval(async () => {  // grava o que chegou a cada segundo
   if (session) {
     const now = Date.now();
     rateRows = rateRows.filter(x => now - x < 3000);
     $("elapsed").textContent = fmtDur(lastT);
-    $("rows").textContent = rows + " linhas";
-    $("rate").textContent = (rateRows.length / 3).toFixed(1) + " /s";
+    $("rows").textContent = rows;
+    $("rate").textContent = (rateRows.length / 3).toFixed(1);
   }
-  if (!buffer.length) return;
+  if (!buffer.length || !db) return;
   const chunk = buffer; buffer = [];
   const st = db.transaction(["rows", "sessions"], "readwrite");
   for (const r of chunk) st.objectStore("rows").add(r);
-  const s = chunk[0].s;
-  const meta = await req(st.objectStore("sessions").get(s));
+  const meta = await req(st.objectStore("sessions").get(chunk[0].s));
   if (meta) { meta.rows = (meta.rows || 0) + chunk.length; meta.dur = lastT; st.objectStore("sessions").put(meta); }
 }, 1000);
 
 async function start() {
   const params = selected();
-  if (!params.length) { status("Escolha pelo menos um parâmetro.", "err"); return; }
-  if (!navigator.bluetooth) { status("Este navegador não tem Bluetooth: abra no Bluefy.", "err"); return; }
+  if (!params.length) { notice($("msg"), "warn", "Escolha pelo menos um dado para gravar."); return; }
+  if (!db) { notice($("msg"), "err", "O armazenamento do navegador não abriu. Recarregue a página."); return; }
+  $("start").disabled = true;
   try {
-    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
-    device.addEventListener("gattserverdisconnected", onDisconnect);
-    session = { id: Date.now(), start: new Date().toISOString(), params, rows: 0, dur: 0,
-                names: params.map(colName) };  // nomes das colunas (o visualizador usa)
+    await Dash.connect();
+    session = { id: Date.now(), start: new Date().toISOString(), params, rows: 0, dur: 0, names: params.map(colName) };
     await req(tx("sessions", "readwrite").put(session));
     rows = 0; lastT = 0; stopping = false;
     $("live").innerHTML = params.map((p, i) =>
-      `<div class="tile"><div class="n">${PARAMS[p][0]}</div><div class="v" id="v${i}">-</div><div class="u">${PARAMS[p][1]}</div></div>`).join("");
+      `<div class="lv"><div class="n">${PARAMS[p][0]}</div><div class="v" id="v${i}">–</div><div class="u">${PARAMS[p][1]}</div></div>`).join("");
+    $("since").textContent = "desde " + new Date().toLocaleTimeString("pt-BR").slice(0, 5);
     $("setup").hidden = true; $("running").hidden = false;
     try { wake = await navigator.wakeLock.request("screen"); } catch (_) {}
-    await connect();
+    await attach();
   } catch (e) {
-    if (e.name === "NotFoundError") status("Nenhum dash escolhido.");
-    else status("Não deu certo: " + e.message, "err");
+    const why = bleError(e);
+    if (why) notice($("msg"), "err", "Não deu certo: " + why);
     await finish();
-  }
+  } finally { $("start").disabled = false; }
 }
 
 // Bluetooth caiu no meio: tenta voltar sozinho, na mesma gravação
-async function onDisconnect() {
+Dash.onDisconnect = async () => {
   if (stopping || !session) return;
   for (let i = 1; i <= 10 && !stopping; i++) {
-    status(`Conexão perdida, reconectando (${i}/10)…`, "err");
+    notice($("msg"), "warn", `Conexão perdida. Reconectando (${i}/10)… a gravação continua salva.`);
     await new Promise(r => setTimeout(r, 2000));
-    try { await connect(); return; } catch (_) {}
+    try { await Dash.open(); await attach(); return; } catch (_) {}
   }
-  if (!stopping) { status("Não consegui reconectar. A gravação foi salva até aqui.", "err"); await finish(); }
-}
+  if (!stopping) { notice($("msg"), "err", "Não consegui reconectar. A gravação foi salva até aqui."); await finish(); }
+};
 
 async function stop() {
   stopping = true;
-  try { await ctrl.writeValue(new TextEncoder().encode("LOG STOP")); } catch (_) {}
-  try { device.gatt.disconnect(); } catch (_) {}
-  status("Gravação salva.", "ok");
+  try { await Dash.send("LOG STOP"); } catch (_) {}
+  Dash.disconnect();
+  notice($("msg"), "ok", "Gravação salva. Veja abaixo ou abra em Gráficos.");
   await finish();
 }
 
@@ -232,36 +199,32 @@ async function finish() {
 
 // ---------- gravações salvas
 async function renderSessions() {
-  const list = (await req(tx("sessions", "readonly").getAll())).filter(s => s.rows).sort((a, b) => b.id - a.id);
   const box = $("sessions");
-  if (!list.length) { box.innerHTML = '<span class="hint">Nenhuma ainda.</span>'; return; }
+  if (!db) { box.innerHTML = '<div class="list-row"><div class="grow s">Armazenamento indisponível.</div></div>'; return; }
+  const list = (await req(tx("sessions", "readonly").getAll())).filter(s => s.rows).sort((a, b) => b.id - a.id);
+  if (!list.length) { box.innerHTML = '<div class="list-row"><div class="grow s">Nenhuma gravação ainda.</div></div>'; return; }
   box.innerHTML = "";
   for (const s of list) {
     const d = new Date(s.id);
-    const div = document.createElement("div");
-    div.className = "sess";
-    div.innerHTML = `<div class="info">${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}
-      <small>${fmtDur(s.dur || 0)} · ${s.rows} linhas · ${s.params.length} parâmetros</small></div>
-      <button class="gra">Gráfico</button><button class="gray exp">Exportar</button><button class="gray del">Apagar</button>`;
-    div.querySelector(".gra").onclick = () => { location.href = "../datalog/?s=" + s.id; };
-    div.querySelector(".exp").onclick = () => exportCsv(s);
-    div.querySelector(".del").onclick = () => del(s);
-    box.appendChild(div);
+    const row = document.createElement("div");
+    row.className = "list-row";
+    row.innerHTML = `<div class="grow"><div class="t">${d.toLocaleDateString("pt-BR")} · ${d.toLocaleTimeString("pt-BR").slice(0, 5)}</div>
+      <div class="s">${fmtDur(s.dur || 0)} · ${s.rows} linhas · ${s.params.length} dados</div></div>
+      <div class="sess-actions"><button class="btn small gra">Gráfico</button><button class="btn small secondary exp">CSV</button>
+      <button class="btn small secondary del" aria-label="Apagar">✕</button></div>`;
+    row.querySelector(".gra").onclick = () => { location.href = "../datalog/?s=" + s.id; };
+    row.querySelector(".exp").onclick = () => exportCsv(s);
+    row.querySelector(".del").onclick = () => del(s);
+    box.appendChild(row);
   }
-}
-
-async function sessionRows(id) {
-  return req(tx("rows", "readonly").index("s").getAll(IDBKeyRange.only(id)));
 }
 
 // CSV no formato do Excel em português: separador ";" e vírgula decimal
 async function exportCsv(s) {
-  const rs = await sessionRows(s.id);
-  const head = ["tempo (s)", ...(s.names || s.params.map(colName))];
-  const lines = [head.join(";")];
+  const rs = await req(tx("rows", "readonly").index("s").getAll(IDBKeyRange.only(s.id)));
+  const lines = [["tempo (s)", ...(s.names || s.params.map(colName))].join(";")];
   for (const r of rs) lines.push([r.t.toFixed(2), ...r.v].map(x => String(x).replace(".", ",")).join(";"));
-  const d = new Date(s.id);
-  const pad = n => String(n).padStart(2, "0");
+  const d = new Date(s.id), pad = n => String(n).padStart(2, "0");
   const name = `log_up_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}h${pad(d.getMinutes())}.csv`;
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
   const file = new File([blob], name, { type: "text/csv" });
@@ -269,10 +232,8 @@ async function exportCsv(s) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
   } catch (e) { if (e.name === "AbortError") return; }
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
 }
 
@@ -290,9 +251,10 @@ $("stop").onclick = stop;
 document.addEventListener("visibilitychange", async () => {  // a trava de tela solta quando a página some
   if (session && document.visibilityState === "visible") { try { wake = await navigator.wakeLock.request("screen"); } catch (_) {} }
 });
-renderParams();  // a lista aparece mesmo se o armazenamento demorar
+renderParams();
+if (!Dash.supported()) notice($("msg"), "warn", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app <b>Bluefy</b>.");
 openDb().then(d => { db = d; document.documentElement.dataset.db = "ok"; renderSessions(); })
-  .catch(e => status("Erro no armazenamento: " + e.message, "err"));
+  .catch(e => notice($("msg"), "err", "Erro no armazenamento: " + e.message));
 </script>
 </body>
 </html>
