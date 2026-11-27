@@ -1,0 +1,9 @@
+{
+  "versao": "3.1",
+  "data": "27/11/2026",
+  "tamanho": 874864,
+  "notas": [
+    "Modo demo na CONFIG: simula valores para ajustar o visual (não envia nada ao carro)",
+    "CONFIG sem a barra de rotação; versão instalada aparece na CONFIG"
+  ]
+}

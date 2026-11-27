@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atualizar Dash Up TSI</title>
+<style>
+  :root { --bg:#07080b; --card:#111318; --border:#282c34; --ink:#f4f5f7; --muted:#9097a3;
+          --blue:#0a84ff; --green:#34c759; --red:#f0302e; --off:#24282f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         padding:24px 16px calc(24px + env(safe-area-inset-bottom)); }
+  main { max-width:480px; margin:0 auto; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:4px 0; }
+  .row span:first-child { color:var(--muted); }
+  .big { font-size:30px; font-weight:700; }
+  ul { margin:8px 0 0; padding-left:20px; }
+  button { width:100%; border:0; border-radius:14px; padding:16px; font-size:18px; font-weight:600;
+           background:var(--blue); color:#fff; }
+  button:disabled { background:var(--off); color:var(--muted); }
+  .bar { height:14px; background:var(--off); border-radius:7px; overflow:hidden; margin:12px 0 6px; }
+  .bar div { height:100%; width:0; background:var(--blue); transition:width .2s; }
+  #status { min-height:1.4em; }
+  .ok { color:var(--green); } .err { color:var(--red); }
+  .hint { color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dash Up TSI</h1>
+  <p class="sub">Atualização do programa pelo Bluetooth</p>
+
+  <div class="card">
+    <div class="row"><span>Versão disponível</span><span class="big" id="ver">…</span></div>
+    <div class="row"><span>Data</span><span id="date">…</span></div>
+    <div class="row"><span>Tamanho</span><span id="size">…</span></div>
+    <div class="row"><span>Instalada no dash</span><span id="inst">conecte para ver</span></div>
+    <ul id="notes"></ul>
+  </div>
+
+  <div class="card">
+    <button id="go" disabled>Carregando…</button>
+    <div class="bar"><div id="prog"></div></div>
+    <div id="status"></div>
+  </div>
+
+  <p class="hint">No iPhone, abra esta página pelo app <b>Bluefy</b> (Safari e Chrome do iPhone não têm Bluetooth para sites).
+  Só funciona com o carro parado. O dash pede para você tocar em <b>Atualizar</b> na tela dele para confirmar.
+  Se algo der errado no meio, o dash continua com o programa antigo — é só tentar de novo.</p>
+</main>
+<script>
+const SVC  = "6e7a0001-5d1c-4b8e-9f3a-2c4d0a1b7e01";
+const CTRL = "6e7a0002-5d1c-4b8e-9f3a-2c4d0a1b7e01";
+const DATA = "6e7a0003-5d1c-4b8e-9f3a-2c4d0a1b7e01";
+const INFO = "6e7a0004-5d1c-4b8e-9f3a-2c4d0a1b7e01";
+const WINDOW = 4096;  // o dash confirma a cada 4096 bytes
+
+const $ = id => document.getElementById(id);
+let fw = null, info = null;
+let lastMsg = "", msgWaiters = [];
+
+function status(t, cls) { $("status").textContent = t; $("status").className = cls || ""; }
+function progress(f) { $("prog").style.width = (f * 100).toFixed(1) + "%"; }
+
+async function load() {
+  try {
+    const r = await fetch("versao.json", { cache: "no-store" });
+    info = await r.json();
+    $("ver").textContent = info.versao;
+    $("date").textContent = info.data || "-";
+    $("notes").innerHTML = "";
+    for (const n of info.notas || []) { const li = document.createElement("li"); li.textContent = n; $("notes").appendChild(li); }
+    const b = await fetch("firmware.bin", { cache: "no-store" });
+    if (!b.ok) throw new Error("firmware.bin não encontrado");
+    fw = new Uint8Array(await b.arrayBuffer());
+    $("size").textContent = Math.round(fw.length / 1024) + " KB";
+    if (!navigator.bluetooth) {
+      $("go").textContent = "Abra no Bluefy";
+      status("Este navegador não tem Bluetooth para sites.", "err");
+      return;
+    }
+    $("go").disabled = false;
+    $("go").textContent = "Conectar e atualizar";
+  } catch (e) {
+    $("go").textContent = "Erro ao carregar";
+    status("Não consegui baixar a versão: " + e.message, "err");
+  }
+}
+
+// Espera uma mensagem do dash que satisfaça cond (ou um ERR)
+function waitMsg(cond, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => { done(); reject(new Error("o dash não respondeu a tempo")); }, ms);
+    const w = m => {
+      if (m.startsWith("ERR")) { done(); reject(new Error(m.slice(4) || "erro no dash")); return true; }
+      if (cond(m)) { done(); resolve(m); return true; }
+      return false;
+    };
+    const done = () => { clearTimeout(t); msgWaiters = msgWaiters.filter(x => x !== w); };
+    msgWaiters.push(w);
+  });
+}
+
+async function update() {
+  $("go").disabled = true;
+  progress(0);
+  let device;
+  try {
+    status("Procurando o dash…");
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+    status("Conectando…");
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SVC);
+    const ctrl = await svc.getCharacteristic(CTRL);
+    const data = await svc.getCharacteristic(DATA);
+    const infoCh = await svc.getCharacteristic(INFO);
+    await new Promise(r => setTimeout(r, 600));  // deixa o celular combinar o tamanho dos pacotes
+    const txt = new TextDecoder().decode(await infoCh.readValue());
+    const kv = Object.fromEntries(txt.split(";").map(p => p.split("=")));
+    $("inst").textContent = kv.versao || "?";
+    const chunk = Math.max(20, Math.min(500, (parseInt(kv.mtu) || 23) - 3));
+
+    ctrl.addEventListener("characteristicvaluechanged", ev => {
+      lastMsg = new TextDecoder().decode(ev.target.value);
+      for (const w of [...msgWaiters]) if (w(lastMsg)) break;
+    });
+    await ctrl.startNotifications();
+    const send = s => ctrl.writeValue(new TextEncoder().encode(s));
+    const write = data.writeValueWithoutResponse ? b => data.writeValueWithoutResponse(b) : b => data.writeValue(b);
+
+    status("Confirme no dash: toque em Atualizar na tela dele");
+    const ready = waitMsg(m => m === "READY", 45000);
+    await send(`START ${fw.length} ${info.versao}`);
+    await ready;
+
+    const t0 = Date.now();
+    for (let off = 0; off < fw.length; ) {
+      const end = Math.min(off + WINDOW, fw.length);
+      const ack = waitMsg(m => m.startsWith("ACK") && parseInt(m.slice(4)) >= end, 15000);
+      while (off < end) {
+        const n = Math.min(chunk, end - off);
+        await write(fw.subarray(off, off + n));
+        off += n;
+      }
+      await ack;
+      progress(off / fw.length);
+      const s = (Date.now() - t0) / 1000, rest = s / off * (fw.length - off);
+      status(`Enviando… ${Math.round(off / fw.length * 100)}% (falta ~${Math.ceil(rest)} s)`);
+    }
+    status("Conferindo o arquivo no dash…");
+    const fin = waitMsg(m => m === "DONE", 20000);
+    await send("END");
+    await fin;
+    progress(1);
+    status("Pronto! O dash está reiniciando na versão " + info.versao + ".", "ok");
+  } catch (e) {
+    if (e.name === "NotFoundError") status("Nenhum dash escolhido.");
+    else status("Não deu certo: " + e.message + ". O dash continua com o programa antigo.", "err");
+  } finally {
+    try { device && device.gatt.connected && device.gatt.disconnect(); } catch (_) {}
+    $("go").disabled = false;
+    $("go").textContent = "Conectar e atualizar";
+  }
+}
+
+$("go").addEventListener("click", update);
+load();
+</script>
+</body>
+</html>
