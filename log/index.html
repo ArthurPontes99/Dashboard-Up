@@ -46,7 +46,7 @@
 <body>
 <main>
   <h1>Datalogger Up TSI</h1>
-  <p class="sub">Grava no celular os dados lidos pelo dash · <a href="../">atualizar o dash</a></p>
+  <p class="sub">Grava no celular os dados lidos pelo dash · <a href="../datalog/">gráficos</a> · <a href="../">atualizar o dash</a></p>
 
   <div id="setup">
     <h2>Parâmetros (até 12)</h2>
@@ -83,6 +83,7 @@ const PARAMS = [
   ["CORREÇÃO LONG.", "%"], ["MALHA FECHADA", "código"], ["% ETANOL", "%"], ["COMBUSTÍVEL", "código"],
   ["BATERIA", "V"], ["FALHAS", ""],
 ];
+const colName = p => PARAMS[p][1] ? `${PARAMS[p][0]} (${PARAMS[p][1]})` : PARAMS[p][0];
 const DEFAULT = [0, 1, 2, 3, 4, 5, 8];
 const MAX = 12;
 const $ = id => document.getElementById(id);
@@ -184,7 +185,8 @@ async function start() {
   try {
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
     device.addEventListener("gattserverdisconnected", onDisconnect);
-    session = { id: Date.now(), start: new Date().toISOString(), params, rows: 0, dur: 0 };
+    session = { id: Date.now(), start: new Date().toISOString(), params, rows: 0, dur: 0,
+                names: params.map(colName) };  // nomes das colunas (o visualizador usa)
     await req(tx("sessions", "readwrite").put(session));
     rows = 0; lastT = 0; stopping = false;
     $("live").innerHTML = params.map((p, i) =>
@@ -240,7 +242,8 @@ async function renderSessions() {
     div.className = "sess";
     div.innerHTML = `<div class="info">${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}
       <small>${fmtDur(s.dur || 0)} · ${s.rows} linhas · ${s.params.length} parâmetros</small></div>
-      <button class="exp">Exportar</button><button class="gray del">Apagar</button>`;
+      <button class="gra">Gráfico</button><button class="gray exp">Exportar</button><button class="gray del">Apagar</button>`;
+    div.querySelector(".gra").onclick = () => { location.href = "../datalog/?s=" + s.id; };
     div.querySelector(".exp").onclick = () => exportCsv(s);
     div.querySelector(".del").onclick = () => del(s);
     box.appendChild(div);
@@ -254,7 +257,7 @@ async function sessionRows(id) {
 // CSV no formato do Excel em português: separador ";" e vírgula decimal
 async function exportCsv(s) {
   const rs = await sessionRows(s.id);
-  const head = ["tempo (s)", ...s.params.map(p => PARAMS[p][1] ? `${PARAMS[p][0]} (${PARAMS[p][1]})` : PARAMS[p][0])];
+  const head = ["tempo (s)", ...(s.names || s.params.map(colName))];
   const lines = [head.join(";")];
   for (const r of rs) lines.push([r.t.toFixed(2), ...r.v].map(x => String(x).replace(".", ",")).join(";"));
   const d = new Date(s.id);
