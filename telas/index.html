@@ -3,166 +3,143 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Telas do Dash Up</title>
+<meta name="theme-color" content="#0a0b0e">
+<title>Telas · Dash Up TSI</title>
+<link rel="stylesheet" href="../app.css?v=5">
 <style>
-  :root { --bg:#07080b; --card:#111318; --border:#282c34; --ink:#f4f5f7; --muted:#9097a3;
-          --blue:#0a84ff; --green:#34c759; --red:#f0302e; --off:#24282f; --barA:#c4e200; --barB:#ff9600; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink);
-         font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-         padding:20px 16px calc(24px + env(safe-area-inset-bottom)); }
-  main { max-width:520px; margin:0 auto; }
-  h1 { font-size:26px; margin:0; }
-  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:24px 0 8px; }
-  .sub { color:var(--muted); margin:2px 0 16px; }
-  a { color:var(--blue); }
-  button { border:0; border-radius:12px; padding:14px; font-size:17px; font-weight:600; background:var(--blue); color:#fff; }
-  button.wide { width:100%; }
-  button:disabled { background:var(--off); color:var(--muted); }
-  .seg { display:flex; background:var(--off); border-radius:9px; padding:2px; gap:2px; }
-  .seg button { flex:1; min-width:0; padding:7px 4px; font-size:14px; font-weight:600; border-radius:7px; background:transparent; color:var(--ink); }
-  .seg button.on { background:var(--blue); color:#fff; }
-  .row { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:center; gap:8px; margin-bottom:8px; font-size:14px; color:var(--muted); }
-  .page { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:12px; }
-  .page h3 { margin:0 0 10px; font-size:17px; display:flex; justify-content:space-between; align-items:center; }
-  .page h3 small { color:var(--muted); font-weight:400; font-size:13px; }
+  .pagecard h3 { margin: 0 0 12px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .pagecard h3 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
   /* miniatura da tela do dash (320x240) */
-  .screen { aspect-ratio:4/3; background:#000; border-radius:10px; padding:6px; display:flex; flex-direction:column; gap:5px; }
-  .strip { height:15%; border-radius:4px; background:linear-gradient(90deg, var(--barA), var(--barB) 80%, var(--red) 86%); opacity:.85; }
-  .grid { flex:1; display:grid; gap:5px; }
-  .tile { background:var(--card); border:1px solid var(--border); border-radius:7px; display:flex; flex-direction:column;
-          align-items:center; justify-content:center; min-height:0; min-width:0; padding:2px; }
-  .tile select { width:100%; max-width:100%; background:transparent; color:var(--ink); border:0; font:600 13px inherit;
-                 text-align:center; text-align-last:center; appearance:none; -webkit-appearance:none; padding:2px; }
-  .tile .fixed { font-size:13px; font-weight:600; }
-  .tile .hint { font-size:10px; color:var(--muted); }
-  .num { display:flex; gap:10px; }
-  .num label { flex:1; font-size:14px; color:var(--muted); }
-  .num input { width:100%; margin-top:4px; background:var(--off); color:var(--ink); border:1px solid var(--border);
-               border-radius:9px; padding:10px; font-size:17px; }
-  #status { min-height:1.4em; margin:10px 0; font-size:14px; }
-  .err { color:var(--red); } .ok { color:var(--green); }
-  .bar { position:sticky; bottom:0; padding:10px 0 calc(6px + env(safe-area-inset-bottom)); background:var(--bg); }
-  .hint2 { color:var(--muted); font-size:13px; }
+  .screen { aspect-ratio: 4/3; background: #000; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 5px;
+            border: 1px solid var(--border); margin-top: 4px; }
+  .strip { height: 14%; border-radius: 4px; position: relative;
+           background: linear-gradient(90deg, var(--bar-a), var(--bar-b) 82%, var(--red) 86%); clip-path: polygon(0 62%, 100% 0, 100% 100%, 0 100%); }
+  .grid { flex: 1; display: grid; gap: 5px; min-height: 0; }
+  .tile { position: relative; background: #111318; border: 1px solid #282c34; border-radius: 8px; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; min-height: 0; min-width: 0; padding: 2px 4px; }
+  .tile select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  .tile .nm { font-size: 12px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .tile .hint { font-size: 10px; color: var(--blue); display: flex; align-items: center; gap: 3px; }
+  .tile.fixed .hint { color: var(--faint); }
+  .tile.editable { border-color: rgba(10, 132, 255, .55); }
+  .rpmrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rpmrow label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+  .shiftrow { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .shiftrow .grow { flex: 1; }
 </style>
 </head>
-<body>
-<main>
-  <h1>Telas do dash</h1>
-  <p class="sub">Escolha o que cada tela mostra · <a href="../">atualizar</a> · <a href="../log/">datalogger</a></p>
+<body data-page="telas" data-base="../" data-ble="1">
+<main class="page">
+  <h1 class="page-title">Telas do dash</h1>
+  <p class="page-sub">Escolha o que cada tela mostra. As mudanças vão para o dash na hora e ficam gravadas nele.</p>
 
-  <button class="wide" id="conn">Conectar ao dash</button>
-  <div id="status"></div>
+  <div id="intro">
+    <div class="card center" style="padding:26px 18px">
+      <div style="width:54px;height:54px;border-radius:16px;margin:0 auto 12px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue)" id="btic"></div>
+      <div style="font-weight:700;font-size:17px">Conecte ao dash</div>
+      <div class="muted small" style="margin:4px 0 16px">A configuração atual das telas é lida do próprio dash.</div>
+      <button class="btn block" id="conn">Conectar ao dash</button>
+    </div>
+  </div>
+  <div id="msg" hidden></div>
 
   <div id="editor" hidden>
-    <div id="pages"></div>
-    <h2>Rotação</h2>
-    <div class="page num">
-      <label>Shift light (rpm)<input type="number" id="shift" step="100" min="2000" max="9000" inputmode="numeric"></label>
-      <label>Fim da barra (rpm)<input type="number" id="max" step="500" min="4000" max="9000" inputmode="numeric"></label>
+    <h2 class="section-title">Shift light</h2>
+    <div class="card">
+      <div class="shiftrow" id="enRow">
+        <div class="grow"><div style="font-weight:600">Shift light</div><div class="muted small">Tela amarela “SHIFT” ao chegar na rotação</div></div>
+        <label class="switch"><input type="checkbox" id="en"><span></span></label>
+      </div>
+      <div class="rpmrow">
+        <label>Acende em (rpm)<input type="number" id="shift" step="100" min="2000" max="9000" inputmode="numeric"></label>
+        <label>Fim da barra (rpm)<input type="number" id="max" step="500" min="4000" max="9000" inputmode="numeric"></label>
+      </div>
     </div>
-    <div class="bar"><button class="wide" id="send" disabled>Enviar para o dash</button></div>
-    <p class="hint2">Toque em cada quadro da miniatura para escolher o dado. As telas mudam no dash assim que você enviar
-    e ficam gravadas nele.</p>
+
+    <div id="pages"></div>
+
+    <div class="sticky-action"><button class="btn block" id="send" disabled>Nada para enviar</button></div>
   </div>
 </main>
+<script src="../app.js?v=5"></script>
 <script>
-const SVC  = "6e7a0001-5d1c-4b8e-9f3a-2c4d0a1b7e01";
-const CTRL = "6e7a0002-5d1c-4b8e-9f3a-2c4d0a1b7e01";
-const INFO = "6e7a0004-5d1c-4b8e-9f3a-2c4d0a1b7e01";
-// Mesma ordem do PARAMS no firmware (0 = rotação, que tem a opção própria)
-const NAMES = ["RPM", "TURBO", "SONDA GERAL", "TEMP. MOTOR", "IAT", "VELOCIDADE", "MARCHA", "AVANÇO IGN.", "TPS",
-  "TEMPO LIG.", "MAP ABS", "PRESSÃO COMB.", "SONDA ALVO", "CORREÇÃO COMB.", "CORREÇÃO LONG.", "MALHA FECHADA",
-  "% ETANOL", "COMBUSTÍVEL", "BATERIA", "FALHAS"];
-const PAGE_NAMES = ["Principal", "Tela 2", "Tela 3", "Tela 4", "Tela 5"];
-const MODES = ["Não", "Barra", "Número"];
+const { Dash, notice, bleError, PARAMS, icon } = App;
 const $ = id => document.getElementById(id);
-
-let ctrl = null, cfg = null, sent = null, waiters = [];
-function status(t, cls) { $("status").textContent = t; $("status").className = cls || ""; }
-
-function waitMsg(cond, ms) {
-  return new Promise((res, rej) => {
-    const t = setTimeout(() => { done(); rej(new Error("o dash não respondeu")); }, ms);
-    const w = m => {
-      if (m.startsWith("ERR")) { done(); rej(new Error(m.slice(4))); return true; }
-      if (cond(m)) { done(); res(m); return true; }
-      return false;
-    };
-    const done = () => { clearTimeout(t); waiters = waiters.filter(x => x !== w); };
-    waiters.push(w);
-  });
-}
-const send = s => ctrl.writeValue(new TextEncoder().encode(s));
+const PAGE_NAMES = ["Tela principal", "Tela 2", "Tela 3", "Tela 4", "Tela 5"];
+const MODES = ["Não", "Barra", "Número"];
+let cfg = null, sent = null;
+$("btic").innerHTML = icon("bt", 'style="width:26px;height:26px"');
 
 async function connect() {
-  if (!navigator.bluetooth) { status("Este navegador não tem Bluetooth: abra no Bluefy.", "err"); return; }
+  notice($("msg"), "", "");
+  $("conn").disabled = true;
   try {
-    status("Procurando o dash…");
-    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
-    dev.addEventListener("gattserverdisconnected", () => { ctrl = null; $("send").disabled = true; $("conn").hidden = false; status("Desconectado.", "err"); });
-    status("Conectando…");
-    const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
-    const info = new TextDecoder().decode(await (await svc.getCharacteristic(INFO)).readValue());
-    if (!info.includes("cfg=1")) throw new Error("o dash precisa da versão 3.3 ou mais nova (atualize primeiro)");
-    ctrl = await svc.getCharacteristic(CTRL);
-    ctrl.addEventListener("characteristicvaluechanged", ev => {
-      const m = new TextDecoder().decode(ev.target.value);
-      for (const w of [...waiters]) if (w(m)) break;
-    });
-    await ctrl.startNotifications();
-    const got = waitMsg(m => m.startsWith("CFG "), 5000);
-    await send("CFG?");
+    const info = await Dash.connect();
+    if (!info.cfg) throw new Error("o dash precisa da versão 3.3 ou mais nova. Atualize primeiro na aba Atualizar");
+    const got = Dash.waitMsg(m => m.startsWith("CFG "), 5000);
+    await Dash.send("CFG?");
     cfg = parseCfg(await got);
-    sent = JSON.parse(JSON.stringify(cfg));
-    render();
-    $("conn").hidden = true;
+    sent = clone(cfg);
+    $("intro").hidden = true;
     $("editor").hidden = false;
-    status("Conectado. Faça as mudanças e toque em Enviar.", "ok");
+    $("enRow").hidden = cfg.en === undefined;  // dash antigo: sem a chave
+    render();
   } catch (e) {
-    if (e.name === "NotFoundError") status("Nenhum dash escolhido.");
-    else status("Não deu certo: " + e.message, "err");
-  }
+    const why = bleError(e);
+    if (why) notice($("msg"), "err", "Não consegui conectar: " + why);
+  } finally { $("conn").disabled = false; }
 }
+Dash.onDisconnect = () => {
+  $("send").disabled = true;
+  $("send").textContent = "Desconectado";
+  notice($("msg"), "warn", "O dash desconectou. Toque em Reconectar para continuar.");
+  $("intro").hidden = false;
+  $("conn").textContent = "Reconectar";
+};
+const clone = o => JSON.parse(JSON.stringify(o));
 
-// "CFG m,n,a,b,c,d;...;S6000;M7000"
+// "CFG m,n,a,b,c,d;...;S6000;M7000;E1"
 function parseCfg(m) {
-  const parts = m.slice(4).split(";");
-  const pages = [];
-  let shift = 6000, max = 7000;
-  for (const p of parts) {
-    if (p[0] === "S") shift = +p.slice(1);
-    else if (p[0] === "M") max = +p.slice(1);
-    else if (p) { const v = p.split(",").map(Number); pages.push({ mode: v[0], n: v[1], items: v.slice(2, 6) }); }
+  const c = { pages: [], shift: 6000, max: 7000, en: undefined };
+  for (const p of m.slice(4).split(";")) {
+    if (p[0] === "S") c.shift = +p.slice(1);
+    else if (p[0] === "M") c.max = +p.slice(1);
+    else if (p[0] === "E") c.en = p.slice(1) === "1";
+    else if (p) { const v = p.split(",").map(Number); c.pages.push({ mode: v[0], n: v[1], items: v.slice(2, 6) }); }
   }
-  return { pages, shift, max };
+  return c;
 }
 
-// Mesma disposição do dash: 1 cheio; 2 um sobre o outro; 3 largo + 2 metades; 4 = 2x2
-function gridStyle(n) {  // minmax(0,1fr): as listas de escolha não podem alargar as colunas
+// mesma disposição do dash: 1 cheio; 2 um sobre o outro; 3 largo + 2 metades; 4 = 2x2
+function gridStyle(n) {
   const f = "minmax(0,1fr)";
   return n === 1 ? `grid-template:${f}/${f}` : n === 2 ? `grid-template:${f} ${f}/${f}`
        : n === 3 ? `grid-template:${f} ${f}/${f} ${f};grid-template-areas:'a a' 'b c'` : `grid-template:${f} ${f}/${f} ${f}`;
 }
+const changedPage = p => JSON.stringify(cfg.pages[p]) !== JSON.stringify(sent.pages[p]);
+const changedRpm = () => cfg.shift !== sent.shift || cfg.max !== sent.max || cfg.en !== sent.en;
+const changes = () => cfg.pages.filter((_, p) => changedPage(p)).length + (changedRpm() ? 1 : 0);
 
 function render() {
   const box = $("pages");
   box.innerHTML = "";
   cfg.pages.forEach((pg, p) => {
-    const el = document.createElement("div");
-    el.className = "page";
-    const seg = (opts, sel, cls) => `<div class="seg ${cls}">${opts.map((o, i) => `<button type="button" data-i="${i}" class="${i === sel ? "on" : ""}">${o}</button>`).join("")}</div>`;
+    const seg = (opts, sel, cls) => `<div class="seg ${cls}">${opts.map((o, i) =>
+      `<button type="button" data-i="${i}" class="${i === sel ? "on" : ""}">${o}</button>`).join("")}</div>`;
     let tiles = "";
     for (let i = 0; i < pg.n; i++) {
       const area = pg.n === 3 ? `style="grid-area:${"abc"[i]}"` : "";
-      if (pg.mode === 2 && i === 0) { tiles += `<div class="tile" ${area}><span class="fixed">ROTAÇÃO</span><span class="hint">fixo</span></div>`; continue; }
-      const opts = NAMES.map((nm, k) => k ? `<option value="${k}" ${pg.items[i] === k ? "selected" : ""}>${nm}</option>` : "").join("");
-      tiles += `<div class="tile" ${area}><select data-t="${i}">${opts}</select><span class="hint">tocar para trocar</span></div>`;
+      if (pg.mode === 2 && i === 0) { tiles += `<div class="tile fixed" ${area}><span class="nm">ROTAÇÃO</span><span class="hint">fixo</span></div>`; continue; }
+      const opts = PARAMS.map(([nm], k) => k ? `<option value="${k}" ${pg.items[i] === k ? "selected" : ""}>${nm}</option>` : "").join("");
+      tiles += `<div class="tile editable" ${area}><span class="nm">${PARAMS[pg.items[i]][0]}</span><span class="hint">trocar ▾</span><select data-t="${i}" aria-label="Dado do quadro ${i + 1}">${opts}</select></div>`;
     }
-    el.innerHTML = `<h3>${PAGE_NAMES[p] || "Tela " + (p + 1)}<small>${changed(p) ? "alterada" : ""}</small></h3>
-      <div class="row">Rotação ${seg(MODES, pg.mode, "mode")}</div>
-      <div class="row">Quadros ${seg(["1", "2", "3", "4"], pg.n - 1, "count")}</div>
-      <div class="screen">${pg.mode === 1 ? '<div class="strip"></div>' : ""}<div class="grid" style="${gridStyle(pg.n)}">${tiles}</div></div>`;
+    const el = document.createElement("div");
+    el.innerHTML = `<h2 class="section-title">${PAGE_NAMES[p] || "Tela " + (p + 1)}${changedPage(p) ? '<small style="color:var(--orange)">● alterada</small>' : ""}</h2>
+      <div class="card pagecard">
+        <div class="field-row"><span>Rotação</span>${seg(MODES, pg.mode, "mode")}</div>
+        <div class="field-row"><span>Quadros</span>${seg(["1", "2", "3", "4"], pg.n - 1, "count")}</div>
+        <div class="screen">${pg.mode === 1 ? '<div class="strip"></div>' : ""}<div class="grid" style="${gridStyle(pg.n)}">${tiles}</div></div>
+      </div>`;
     el.querySelectorAll(".mode button").forEach(b => b.onclick = () => { pg.mode = +b.dataset.i; render(); });
     el.querySelectorAll(".count button").forEach(b => b.onclick = () => { pg.n = +b.dataset.i + 1; render(); });
     el.querySelectorAll("select").forEach(s => s.onchange = () => { pg.items[+s.dataset.t] = +s.value; render(); });
@@ -170,44 +147,54 @@ function render() {
   });
   $("shift").value = cfg.shift;
   $("max").value = cfg.max;
-  $("send").disabled = !ctrl || !anyChange();
+  $("en").checked = !!cfg.en;
+  $("shift").disabled = $("en").checked === false && cfg.en !== undefined;
+  updateSend();
 }
-const changed = p => JSON.stringify(cfg.pages[p]) !== JSON.stringify(sent.pages[p]);
-const anyChange = () => cfg.pages.some((_, p) => changed(p)) || cfg.shift !== sent.shift || cfg.max !== sent.max;
-
-$("shift").oninput = () => { cfg.shift = +$("shift").value; $("send").disabled = !ctrl || !anyChange(); };
-$("max").oninput = () => { cfg.max = +$("max").value; $("send").disabled = !ctrl || !anyChange(); };
+function updateSend() {
+  const n = changes();
+  $("send").disabled = !Dash.ctrl || !n;
+  $("send").textContent = n ? `Enviar ${n} alteraç${n > 1 ? "ões" : "ão"} para o dash` : "Nada para enviar";
+}
+$("shift").oninput = () => { cfg.shift = +$("shift").value; updateSend(); };
+$("max").oninput = () => { cfg.max = +$("max").value; updateSend(); };
+$("en").onchange = () => { cfg.en = $("en").checked; render(); };
 
 async function sendAll() {
   $("send").disabled = true;
   try {
-    if (cfg.max < 4000 || cfg.max > 9000) throw new Error("o fim da barra precisa ficar entre 4000 e 9000");
-    if (cfg.shift < 2000 || cfg.shift > cfg.max) throw new Error("o shift precisa ficar entre 2000 e o fim da barra");
+    if (cfg.max < 4000 || cfg.max > 9000) throw new Error("o fim da barra precisa ficar entre 4000 e 9000 rpm");
+    if (cfg.shift < 2000 || cfg.shift > cfg.max) throw new Error("o shift precisa ficar entre 2000 rpm e o fim da barra");
     for (let p = 0; p < cfg.pages.length; p++) {
-      if (!changed(p)) continue;
+      if (!changedPage(p)) continue;
       const pg = cfg.pages[p];
-      status(`Enviando ${PAGE_NAMES[p]}…`);
-      const ok = waitMsg(m => m === "OK", 5000);
-      await send(`SETP ${p},${pg.mode},${pg.n},${pg.items.join(",")}`);
+      $("send").textContent = `Enviando ${PAGE_NAMES[p]}…`;
+      const ok = Dash.waitMsg(m => m === "OK", 5000);
+      await Dash.send(`SETP ${p},${pg.mode},${pg.n},${pg.items.join(",")}`);
       await ok;
-      sent.pages[p] = JSON.parse(JSON.stringify(pg));
+      sent.pages[p] = clone(pg);
     }
-    if (cfg.shift !== sent.shift || cfg.max !== sent.max) {
-      status("Enviando rotação…");
-      const ok = waitMsg(m => m === "OK", 5000);
-      await send(`SETS ${cfg.shift},${cfg.max}`);
+    if (changedRpm()) {
+      $("send").textContent = "Enviando shift light…";
+      const ok = Dash.waitMsg(m => m === "OK", 5000);
+      await Dash.send(`SETS ${cfg.shift},${cfg.max}` + (cfg.en === undefined ? "" : "," + (cfg.en ? 1 : 0)));
       await ok;
-      sent.shift = cfg.shift; sent.max = cfg.max;
+      sent.shift = cfg.shift; sent.max = cfg.max; sent.en = cfg.en;
     }
-    status("Pronto! O dash já está com as telas novas.", "ok");
+    notice($("msg"), "ok", "Pronto! O dash já está com as mudanças.");
+    render();
+    $("send").textContent = "✓ Enviado";  // confirmação perto do botão (o aviso fica no topo)
+    setTimeout(updateSend, 2500);
   } catch (e) {
-    status("Não deu certo: " + e.message, "err");
+    notice($("msg"), "err", "Não deu certo: " + (bleError(e) || "cancelado"));
+    $("msg").scrollIntoView({ behavior: "smooth", block: "center" });
+    render();
   }
-  render();
 }
 
 $("conn").onclick = connect;
 $("send").onclick = sendAll;
+if (!Dash.supported()) notice($("msg"), "warn", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app <b>Bluefy</b>.");
 </script>
 </body>
 </html>
