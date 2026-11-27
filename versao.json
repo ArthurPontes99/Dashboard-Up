@@ -1,9 +1,10 @@
 {
-  "versao": "3.1",
+  "versao": "3.2",
   "data": "27/11/2026",
-  "tamanho": 874864,
+  "tamanho": 876208,
   "notas": [
-    "Modo demo na CONFIG: simula valores para ajustar o visual (não envia nada ao carro)",
-    "CONFIG sem a barra de rotação; versão instalada aparece na CONFIG"
+    "Datalogger: o celular grava os dados do dash pelo Bluetooth (site /log)",
+    "Indicador REC no dash enquanto grava",
+    "Modo demo na CONFIG e CONFIG sem a barra de rotação (da 3.1)"
   ]
 }
