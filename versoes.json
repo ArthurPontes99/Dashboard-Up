@@ -1,5 +1,16 @@
 [
   {
+    "versao": "3.6",
+    "data": "27/11/2026",
+    "tamanho": 889248,
+    "notas": [
+      "Alertas: até 5, cada um com dado e limite; a tela pisca em vermelho com o nome e o valor",
+      "Alertas configuráveis no dash (CONFIG > Alertas) e no celular (Telas), com editar, ligar/desligar e apagar",
+      "Tocar na tela do alerta silencia por 1 minuto"
+    ],
+    "arquivo": "versoes/3.6/firmware.bin"
+  },
+  {
     "versao": "3.5",
     "data": "27/11/2026",
     "tamanho": 877296,
