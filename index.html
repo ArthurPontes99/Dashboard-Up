@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>Dash Up TSI</h1>
-  <p class="sub">Atualização do programa pelo Bluetooth · página 2</p>
+  <p class="sub">Atualização do programa pelo Bluetooth · página 3</p>
 
   <div class="card">
     <div class="row"><span>Versão disponível</span><span class="big" id="ver">…</span></div>
@@ -61,7 +61,7 @@ const WINDOW = 4096;  // o dash confirma a cada 4096 bytes
 
 const $ = id => document.getElementById(id);
 let fw = null, info = null;
-let lastMsg = "", msgWaiters = [], stage = "";
+let lastMsg = "", msgWaiters = [], stage = "", detail = "", sent = 0;
 
 function status(t, cls) { $("status").textContent = t; $("status").className = cls || ""; }
 function progress(f) { $("prog").style.width = (f * 100).toFixed(1) + "%"; }
@@ -109,7 +109,7 @@ async function update() {
   $("go").disabled = true;
   progress(0);
   let device;
-  stage = "conexão";
+  stage = "conexão"; detail = ""; sent = 0; lastMsg = "";
   try {
     status("Procurando o dash…");
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
@@ -124,6 +124,7 @@ async function update() {
     const kv = Object.fromEntries(txt.split(";").map(p => p.split("=")));
     $("inst").textContent = kv.versao || "?";
     const chunk = Math.max(20, Math.min(500, (parseInt(kv.mtu) || 23) - 3));
+    detail = `mtu ${kv.mtu}, pedaço ${chunk}`;
 
     ctrl.addEventListener("characteristicvaluechanged", ev => {
       lastMsg = new TextDecoder().decode(ev.target.value);
@@ -147,8 +148,10 @@ async function update() {
       const ack = waitMsg(m => m.startsWith("ACK") && parseInt(m.slice(4)) >= end, 20000);
       while (off < end) {
         const n = Math.min(chunk, end - off);
-        await write(fw.subarray(off, off + n));
+        // slice = cópia só com este pedaço (subarray faria o Bluefy ver o arquivo inteiro)
+        await write(fw.slice(off, off + n));
         off += n;
+        sent = off;
       }
       await ack;
       progress(off / fw.length);
@@ -164,7 +167,8 @@ async function update() {
     status("Pronto! O dash está reiniciando na versão " + info.versao + ".", "ok");
   } catch (e) {
     if (e.name === "NotFoundError") status("Nenhum dash escolhido.");
-    else status(`Não deu certo na etapa "${stage}": ${e.message}. O dash continua com o programa antigo.`, "err");
+    else status(`Não deu certo na etapa "${stage}": ${e.message}. O dash continua com o programa antigo. ` +
+                `[${detail}, enviados ${sent} bytes, último aviso do dash: "${lastMsg}"]`, "err");
   } finally {
     try { device && device.gatt.connected && device.gatt.disconnect(); } catch (_) {}
     $("go").disabled = false;
