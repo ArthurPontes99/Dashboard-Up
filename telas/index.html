@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0b0e">
 <title>Telas · Dash Up TSI</title>
-<link rel="stylesheet" href="../app.css?v=5">
+<link rel="stylesheet" href="../app.css?v=7">
 <style>
   .pagecard h3 { margin: 0 0 12px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
   .pagecard h3 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
@@ -38,7 +38,7 @@
       <div style="width:54px;height:54px;border-radius:16px;margin:0 auto 12px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue)" id="btic"></div>
       <div style="font-weight:700;font-size:17px">Conecte ao dash</div>
       <div class="muted small" style="margin:4px 0 16px">A configuração atual das telas é lida do próprio dash.</div>
-      <button class="btn block" id="conn">Conectar ao dash</button>
+      <button class="btn block" id="connectBtn">Conectar ao dash</button>
     </div>
   </div>
   <div id="msg" hidden></div>
@@ -61,7 +61,7 @@
     <div class="sticky-action"><button class="btn block" id="send" disabled>Nada para enviar</button></div>
   </div>
 </main>
-<script src="../app.js?v=5"></script>
+<script src="../app.js?v=7"></script>
 <script>
 const { Dash, notice, bleError, PARAMS, icon } = App;
 const $ = id => document.getElementById(id);
@@ -72,7 +72,7 @@ $("btic").innerHTML = icon("bt", 'style="width:26px;height:26px"');
 
 async function connect() {
   notice($("msg"), "", "");
-  $("conn").disabled = true;
+  $("connectBtn").disabled = true;
   try {
     const info = await Dash.connect();
     if (!info.cfg) throw new Error("o dash precisa da versão 3.3 ou mais nova. Atualize primeiro na aba Atualizar");
@@ -87,14 +87,14 @@ async function connect() {
   } catch (e) {
     const why = bleError(e);
     if (why) notice($("msg"), "err", "Não consegui conectar: " + why);
-  } finally { $("conn").disabled = false; }
+  } finally { $("connectBtn").disabled = false; }
 }
 Dash.onDisconnect = () => {
   $("send").disabled = true;
   $("send").textContent = "Desconectado";
   notice($("msg"), "warn", "O dash desconectou. Toque em Reconectar para continuar.");
   $("intro").hidden = false;
-  $("conn").textContent = "Reconectar";
+  $("connectBtn").textContent = "Reconectar";
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -192,7 +192,7 @@ async function sendAll() {
   }
 }
 
-$("conn").onclick = connect;
+$("connectBtn").onclick = connect;
 $("send").onclick = sendAll;
 if (!Dash.supported()) notice($("msg"), "warn", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app <b>Bluefy</b>.");
 </script>
