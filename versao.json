@@ -1,8 +1,9 @@
 {
-  "versao": "3.7",
+  "versao": "3.8",
   "data": "27/11/2026",
-  "tamanho": 889280,
+  "tamanho": 889376,
   "notas": [
-    "Tela do TC sem alertas e sem shift light (ela é usada com o carro parado)"
+    "Alerta que acabou de acender aparece na hora (não espera a vez dos outros)",
+    "Demo: IAT sobe e desce devagar (~40 a 76 °C) para testar alertas"
   ]
 }
