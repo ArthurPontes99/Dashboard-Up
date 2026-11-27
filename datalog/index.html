@@ -57,13 +57,13 @@ td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var
 .hint { color: var(--muted); font-size: 12px; margin: 0; }
 .hint kbd { font-family: var(--mono); background: #1a2129; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
 #menuBtn { display: none; }
-/* navegação para as outras páginas do site */
-.sitenav { display: flex; align-items: center; gap: 4px; }
-.sitenav a { color: var(--fg); text-decoration: none; padding: 5px 10px; border-radius: 6px; border: 1px solid transparent; }
-.sitenav a:hover { border-color: var(--line); background: #1a2129; }
-.sitenav .back { color: #0a84ff; font-weight: 600; font-size: 14px; }
-.sitenav .lnk { color: var(--muted); }
-@media (max-width: 760px) { .sitenav .lnk { display: none; } .sitenav .back { padding: 4px 6px 4px 0; } }
+/* barra de navegação de baixo (igual às outras páginas do site); fica sempre visível */
+.tabbar { flex: none; background: #101216; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 10; }
+.tabbar-in { max-width: 560px; margin: 0 auto; height: 60px; display: grid; grid-template-columns: repeat(5, 1fr); }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #5d6472;
+       font: 600 11px var(--sans); text-decoration: none; }
+.tab svg { width: 24px; height: 24px; }
+.tab.on { color: #0a84ff; }
 @media (max-width: 1000px) { #right { display: none; } }
 /* Celular: gráficos em tela cheia; logs e canais num painel que abre pelo botão "Canais" */
 @media (max-width: 760px) {
@@ -85,10 +85,6 @@ td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var
 </head>
 <body>
 <header>
-  <nav class="sitenav" id="sitenav">
-    <a class="back" data-href="" title="Voltar ao início">‹ <span>Início</span></a>
-    <a class="lnk" data-href="telas/">Telas</a><a class="lnk" data-href="log/">Gravar</a><a class="lnk" data-href="atualizar/">Atualizar</a>
-  </nav>
   <div class="title"><b>Gráficos</b> VW Up! TSI<span id="fname"></span></div>
   <div id="summary"></div>
   <div class="actions">
@@ -137,6 +133,13 @@ td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var
     <p class="hint">Bordas da janela laranja: ajustar o trecho · Arrastar: mover · <kbd>Shift</kbd>+arrastar: selecionar trecho · Duplo clique: ver tudo · <kbd>←</kbd><kbd>→</kbd>: amostra a amostra</p>
   </div>
 </main>
+<nav class="tabbar" id="tabbar"><div class="tabbar-in">
+  <a class="tab" data-href=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Início</span></a>
+  <a class="tab" data-href="telas/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 13h18M9 21h6M12 17v4"/></svg><span>Telas</span></a>
+  <a class="tab" data-href="log/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.8" fill="currentColor"/></svg><span>Gravar</span></a>
+  <a class="tab on" data-href="datalog/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg><span>Gráficos</span></a>
+  <a class="tab" data-href="atualizar/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>Atualizar</span></a>
+</div></nav>
 <script>
 // Canais conhecidos (data/signals.yaml). Logs novos trazem a unidade no cabeçalho ("rpm [rpm]");
 // esta tabela só completa nomes e unidades de logs antigos.
@@ -628,10 +631,10 @@ function phoneLogs() {
 }
 phoneLogs();
 
-// links do topo: no site usa caminhos relativos; aberto do computador (ver_log.bat) usa o endereço do site
+// links da barra de baixo: no site usa caminhos relativos; aberto do computador (ver_log.bat) usa o endereço do site
 (function () {
   const base = location.protocol === "file:" ? "https://arthurpontes99.github.io/Dashboard-Up/" : "../";
-  document.querySelectorAll("#sitenav a").forEach(a => (a.href = base + a.dataset.href));
+  document.querySelectorAll("#tabbar a").forEach(a => (a.href = base + a.dataset.href));
 })();
 
 $("menuBtn").addEventListener("click", () => $("left").classList.toggle("open"));
