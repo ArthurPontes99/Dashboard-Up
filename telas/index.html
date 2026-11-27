@@ -20,9 +20,9 @@
   button.wide { width:100%; }
   button:disabled { background:var(--off); color:var(--muted); }
   .seg { display:flex; background:var(--off); border-radius:9px; padding:2px; gap:2px; }
-  .seg button { flex:1; padding:7px 4px; font-size:14px; font-weight:600; border-radius:7px; background:transparent; color:var(--ink); }
+  .seg button { flex:1; min-width:0; padding:7px 4px; font-size:14px; font-weight:600; border-radius:7px; background:transparent; color:var(--ink); }
   .seg button.on { background:var(--blue); color:#fff; }
-  .row { display:grid; grid-template-columns:76px 1fr; align-items:center; gap:8px; margin-bottom:8px; font-size:14px; color:var(--muted); }
+  .row { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:center; gap:8px; margin-bottom:8px; font-size:14px; color:var(--muted); }
   .page { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:12px; }
   .page h3 { margin:0 0 10px; font-size:17px; display:flex; justify-content:space-between; align-items:center; }
   .page h3 small { color:var(--muted); font-weight:400; font-size:13px; }
@@ -139,9 +139,10 @@ function parseCfg(m) {
 }
 
 // Mesma disposição do dash: 1 cheio; 2 um sobre o outro; 3 largo + 2 metades; 4 = 2x2
-function gridStyle(n) {
-  return n === 1 ? "grid-template:1fr/1fr" : n === 2 ? "grid-template:1fr 1fr/1fr"
-       : n === 3 ? "grid-template:1fr 1fr/1fr 1fr;grid-template-areas:'a a' 'b c'" : "grid-template:1fr 1fr/1fr 1fr";
+function gridStyle(n) {  // minmax(0,1fr): as listas de escolha não podem alargar as colunas
+  const f = "minmax(0,1fr)";
+  return n === 1 ? `grid-template:${f}/${f}` : n === 2 ? `grid-template:${f} ${f}/${f}`
+       : n === 3 ? `grid-template:${f} ${f}/${f} ${f};grid-template-areas:'a a' 'b c'` : `grid-template:${f} ${f}/${f} ${f}`;
 }
 
 function render() {
