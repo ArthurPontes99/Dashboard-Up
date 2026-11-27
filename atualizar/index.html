@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0e">
+<title>Atualizar · Dash Up TSI</title>
+<link rel="stylesheet" href="../app.css?v=5">
+</head>
+<body data-page="atualizar" data-base="../" data-ble="1">
+<main class="page">
+  <h1 class="page-title">Atualizar o dash</h1>
+  <p class="page-sub">Instale a versão nova do programa pelo Bluetooth.</p>
+
+  <div class="card flush">
+    <div class="kv"><span>Versão disponível</span><b id="ver">…</b></div>
+    <div class="kv"><span>Instalada no dash</span><b id="inst">conecte para ver</b></div>
+    <div class="kv"><span>Publicada em</span><b id="date">…</b></div>
+    <div class="kv"><span>Tamanho</span><b id="size">…</b></div>
+  </div>
+
+  <h2 class="section-title">O que mudou</h2>
+  <div class="card flush" id="notes"></div>
+
+  <div class="card" style="margin-top:16px">
+    <div id="stage" class="small muted" style="margin-bottom:8px">Pronto para começar</div>
+    <div class="progress"><div id="prog"></div></div>
+    <div id="pct" class="small muted" style="margin-top:6px;display:flex;justify-content:space-between"><span id="pctL">0%</span><span id="pctR"></span></div>
+  </div>
+  <div id="msg" hidden></div>
+
+  <div class="sticky-action"><button class="btn block" id="go" disabled>Carregando…</button></div>
+
+  <h2 class="section-title">Antes de atualizar</h2>
+  <div class="card flush">
+    <div class="list-row"><div class="grow"><div class="t">Carro parado</div><div class="s">O dash recusa a atualização com o carro em movimento.</div></div></div>
+    <div class="list-row"><div class="grow"><div class="t">Confirme no dash</div><div class="s">Toque em <b>Atualizar</b> na tela do dash quando ele perguntar.</div></div></div>
+    <div class="list-row"><div class="grow"><div class="t">Celular perto e desbloqueado</div><div class="s">Leva uns 2 a 5 minutos. Se cair no meio, o dash continua com a versão antiga.</div></div></div>
+  </div>
+</main>
+<script src="../app.js?v=5"></script>
+<script>
+const { Dash, notice, bleError } = App;
+const $ = id => document.getElementById(id);
+const WINDOW = 4096;  // o dash confirma a cada 4096 bytes
+let fw = null, info = null;
+
+function progress(f, right) {
+  $("prog").style.width = (f * 100).toFixed(1) + "%";
+  $("pctL").textContent = Math.floor(f * 100) + "%";
+  $("pctR").textContent = right || "";
+}
+
+async function load() {
+  try {
+    info = await (await fetch("../versao.json", { cache: "no-store" })).json();
+    $("ver").textContent = info.versao;
+    $("date").textContent = info.data || "-";
+    $("notes").innerHTML = (info.notas || []).map(n => `<div class="list-row"><div class="grow s" style="color:var(--text)">${n}</div></div>`).join("")
+      || '<div class="list-row"><div class="grow s">Sem notas.</div></div>';
+    const b = await fetch("../firmware.bin", { cache: "no-store" });
+    if (!b.ok) throw new Error("arquivo do programa não encontrado");
+    fw = new Uint8Array(await b.arrayBuffer());
+    $("size").textContent = Math.round(fw.length / 1024) + " KB";
+    if (!Dash.supported()) {
+      $("go").textContent = "Abra no Bluefy";
+      notice($("msg"), "warn", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app <b>Bluefy</b>.");
+      return;
+    }
+    $("go").disabled = false;
+    $("go").textContent = "Conectar e atualizar";
+  } catch (e) {
+    $("go").textContent = "Erro ao carregar";
+    notice($("msg"), "err", "Não consegui baixar a versão nova: " + e.message);
+  }
+}
+
+async function update() {
+  $("go").disabled = true;
+  notice($("msg"), "", "");
+  progress(0);
+  let stage = "conexão", detail = "", sent = 0;
+  try {
+    $("stage").textContent = "Procurando o dash…";
+    const di = await Dash.connect();
+    $("inst").textContent = di.versao || "?";
+    const chunk = Math.max(20, Math.min(500, (parseInt(di.mtu) || 23) - 3));
+    detail = `mtu ${di.mtu}, pedaço ${chunk}`;
+    const data = await Dash.char("data");
+    // com confirmação de cada pedaço (o iPhone descarta pedaços "sem resposta" quando a fila enche)
+    const write = data.writeValueWithResponse ? b => data.writeValueWithResponse(b) : b => data.writeValue(b);
+
+    stage = "confirmação no dash";
+    $("stage").textContent = "Toque em Atualizar na tela do dash";
+    const ready = Dash.waitMsg(m => m === "READY", 45000, "a confirmação no dash não chegou");
+    await Dash.send(`START ${fw.length} ${info.versao}`);
+    await ready;
+
+    const t0 = Date.now();
+    for (let off = 0; off < fw.length; ) {
+      const end = Math.min(off + WINDOW, fw.length);
+      stage = `envio (parou em ${Math.floor(off / fw.length * 100)}%)`;
+      const ack = Dash.waitMsg(m => m.startsWith("ACK") && parseInt(m.slice(4)) >= end, 20000);
+      while (off < end) {
+        const n = Math.min(chunk, end - off);
+        await write(fw.slice(off, off + n));  // cópia só deste pedaço
+        off += n;
+        sent = off;
+      }
+      await ack;
+      const s = (Date.now() - t0) / 1000, rest = s / off * (fw.length - off);
+      $("stage").textContent = "Enviando o programa…";
+      progress(off / fw.length, `falta ~${Math.ceil(rest)} s · ${(off / 1024 / s).toFixed(1)} KB/s`);
+    }
+    stage = "conferência final";
+    $("stage").textContent = "Conferindo o arquivo no dash…";
+    const fin = Dash.waitMsg(m => m === "DONE", 20000);
+    await Dash.send("END");
+    await fin;
+    progress(1, "");
+    $("stage").textContent = "Concluído";
+    notice($("msg"), "ok", `Pronto! O dash está reiniciando na versão <b>${info.versao}</b>.`);
+  } catch (e) {
+    const why = bleError(e);
+    $("stage").textContent = "Não concluído";
+    if (why) notice($("msg"), "err", `Não deu certo na etapa “${stage}”: ${why}. O dash continua com o programa antigo.`,
+      `${detail}, enviados ${sent} bytes, último aviso do dash: "${Dash.lastMsg}"`);
+  } finally {
+    Dash.disconnect();
+    $("go").disabled = false;
+    $("go").textContent = "Conectar e atualizar";
+  }
+}
+
+$("go").addEventListener("click", update);
+load();
+</script>
+</body>
+</html>
