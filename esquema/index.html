@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Esquema elétrico do dash v3</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: uma coluna; diagrama grande primeiro, depois lista de ligações e cuidados */
+:root {
+  --bg: #f4f5f2; --surface: #ffffff; --fg: #1d2321; --muted: #5f6a66; --stroke: #2b3330; --line: #d3d8d5;
+  --w12: #d1403f; --w5: #d97a1c; --w33: #8a5cc9; --gnd: #4b5563; --tx: #2f6fd6; --rx: #0f9fae;
+  --canh: #c79a08; --canl: #2b9a57; --warn: #c2410c; --chip: #eef0ec; --new: #0e7c66; --newbg: #e3f4ef; --opt: #8a6d00;
+  --sans: "IBM Plex Sans", system-ui, sans-serif; --cond: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121615; --surface: #1b2120; --fg: #e5ebe8; --muted: #9aa6a1; --stroke: #c3ccc8; --line: #34403c;
+  --w12: #ef6461; --w5: #f29a43; --w33: #b48cf0; --gnd: #a3acb8; --tx: #6aa1ff; --rx: #3cc9d6;
+  --canh: #f2c230; --canl: #4fc985; --warn: #fb8b4e; --chip: #232b29; --new: #4fd1b0; --newbg: #17302a; --opt: #e8c547; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121615; --surface: #1b2120; --fg: #e5ebe8; --muted: #9aa6a1; --stroke: #c3ccc8; --line: #34403c;
+  --w12: #ef6461; --w5: #f29a43; --w33: #b48cf0; --gnd: #a3acb8; --tx: #6aa1ff; --rx: #3cc9d6;
+  --canh: #f2c230; --canl: #4fc985; --warn: #fb8b4e; --chip: #232b29; --new: #4fd1b0; --newbg: #17302a; --opt: #e8c547; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px; }
+main { max-width: 1060px; margin: 0 auto; display: grid; gap: 30px; }
+h1 { font: 600 1.7rem/1.2 var(--cond); margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h2 { font: 600 1.1rem/1.3 var(--cond); margin: 0 0 10px; letter-spacing: .02em; }
+p { margin: 0; max-width: 72ch; }
+.lead { color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.diagram { padding: 12px; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 900px; height: auto; }
+svg text { font-family: var(--sans); fill: var(--fg); }
+svg .mono { font-family: var(--mono); }
+svg .muted { fill: var(--muted); }
+svg .title { font-family: var(--cond); font-weight: 600; }
+svg .blk { fill: var(--surface); stroke: var(--stroke); stroke-width: 2; }
+svg .blk-new { fill: var(--newbg); stroke: var(--new); stroke-width: 2.5; }
+svg .conn { fill: var(--chip); stroke: var(--stroke); stroke-width: 1.2; }
+svg .conn-new { fill: var(--newbg); stroke: var(--new); stroke-width: 2; }
+svg .wire { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+svg .thin { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg .pin { stroke: var(--stroke); stroke-width: 1.5; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0 14px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+td.mono { font-family: var(--mono); white-space: nowrap; }
+tr.new td { background: var(--newbg); }
+.tag { display: inline-block; font: 600 11px var(--sans); color: var(--new); border: 1px solid var(--new); border-radius: 99px; padding: 0 7px; margin-left: 6px; }
+.tag.opt { color: var(--opt); border-color: var(--opt); }
+.sw { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+.checks { display: grid; gap: 10px; padding: 16px 18px; }
+.checks div { display: grid; grid-template-columns: 22px 1fr; gap: 8px; }
+.checks b.n { font-family: var(--mono); color: var(--warn); }
+.note { border-left: 4px solid var(--warn); padding: 12px 16px; display: grid; gap: 8px; }
+.changed { border-left: 4px solid var(--new); padding: 12px 16px; display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <header style="display:grid;gap:6px">
+    <a id="voltar" href="../" style="display:none;color:inherit;opacity:.7;text-decoration:none;font-size:15px">‹ Início</a>
+    <script>if (location.protocol !== "file:") document.getElementById("voltar").style.display = "inline";</script>
+    <h1>Esquema elétrico do dash · versão 3</h1>
+    <p class="lead">VW Up! TSI · placa ESP32-2432S028 (2 USB) · transceptor SN65HVD230 · LM2596 (12 V → 5 V) · AMS1117-3.3 (5 V → 3,3 V, só para o transceptor). <b>Tudo entra na placa por um único conector: o P1.</b></p>
+  </header>
+
+  <section class="card changed">
+    <h2 style="margin:0">O que mudou em relação à versão 2</h2>
+    <p>O conector <b>CN1 não é mais usado</b>. No ESP32 só se liga o <b>P1</b>, com 4 fios: <b>VIN</b> (5,0–5,5 V do LM2596), <b>GND</b>, <b>RX</b> (vem do RX do SN65HVD230) e <b>TX</b> (vai para o TX do SN65HVD230). A CAN passa a usar os pinos <b>GPIO3 (RX)</b> e <b>GPIO1 (TX)</b> do ESP32, por isso o dash precisa de um programa novo, a <b>versão 3.9</b>, preparado para esses pinos.</p>
+  </section>
+
+  <section class="card">
+    <div class="diagram">
+      <svg viewBox="0 0 1000 760" role="img" aria-label="Esquema: OBD2 pino 16 passa por fusível de 1 A até a entrada do LM2596; pinos 4 e 5 vão ao terra. A saída de 5 V do LM2596 vai ao VIN do conector P1 da placa e à entrada do AMS1117-3.3, cuja saída de 3,3 V alimenta o SN65HVD230. O RX do SN65HVD230 vai ao RX do P1 (GPIO3) e o TX do P1 (GPIO1) vai ao TX do SN65HVD230. O GND do transceptor vai ao terra comum. CANH vai ao pino 6 e CANL ao pino 14 do OBD2.">
+        <!-- ===== fios (atrás dos blocos) ===== -->
+        <g class="wire">
+          <path d="M210 120 H255" style="stroke:var(--w12)"/>
+          <path d="M315 120 H360" style="stroke:var(--w12)"/>
+          <path d="M210 170 H360" style="stroke:var(--gnd)"/>
+          <path d="M210 220 H240 V170" style="stroke:var(--gnd)"/>
+          <!-- 5 V para o P1 e para o AMS1117 -->
+          <path d="M530 120 H650" style="stroke:var(--w5)"/>
+          <path d="M590 120 V315 H540" style="stroke:var(--w5)"/>
+          <!-- terra comum: P1, AMS1117, transceptor -->
+          <path d="M530 170 H650" style="stroke:var(--gnd)"/>
+          <path d="M615 170 V500 H540" style="stroke:var(--gnd)"/>
+          <path d="M615 350 H540" style="stroke:var(--gnd)"/>
+          <!-- 3,3 V do AMS1117 para o transceptor -->
+          <path d="M540 385 H565 V460 H540" style="stroke:var(--w33)"/>
+          <!-- RX e TX: transceptor ↔ P1 -->
+          <path d="M540 540 H632 V230 H650" style="stroke:var(--rx)"/>
+          <path d="M540 580 H644 V270 H650" style="stroke:var(--tx)"/>
+          <!-- CAN -->
+          <path d="M210 540 H380" style="stroke:var(--canh)"/>
+          <path d="M210 590 H380" style="stroke:var(--canl)"/>
+        </g>
+        <circle cx="240" cy="170" r="6" style="fill:var(--gnd)"/>
+        <circle cx="590" cy="120" r="6" style="fill:var(--w5)"/>
+        <circle cx="615" cy="170" r="6" style="fill:var(--gnd)"/>
+        <circle cx="615" cy="350" r="6" style="fill:var(--gnd)"/>
+
+        <!-- rótulos dos fios -->
+        <g font-size="12" class="mono">
+          <text x="222" y="110" style="fill:var(--w12)">+12 V</text>
+          <text x="548" y="110" style="fill:var(--w5)">+5 V</text>
+          <text x="548" y="160" class="muted">GND</text>
+          <text x="548" y="306" style="fill:var(--w5)">+5 V</text>
+          <text x="572" y="430" style="fill:var(--w33)">3,3 V</text>
+          <text x="556" y="492" class="muted">GND</text>
+          <text x="556" y="532" style="fill:var(--rx)">RX</text>
+          <text x="556" y="572" style="fill:var(--tx)">TX</text>
+          <text x="260" y="532" style="fill:var(--canh)">CAN-H</text>
+          <text x="260" y="582" style="fill:var(--canl)">CAN-L</text>
+        </g>
+
+        <!-- ===== OBD2 ===== -->
+        <rect class="blk" x="20" y="60" width="190" height="580" rx="10"/>
+        <text x="36" y="88" class="title" font-size="17">Tomada OBD2</text>
+        <text x="36" y="106" class="muted" font-size="12">no carro (ou ponta do cabo Y)</text>
+        <g font-size="13">
+          <text x="36" y="129"><tspan class="mono" font-weight="600">16</tspan>  +12 V bateria</text>
+          <text x="36" y="175"><tspan class="mono" font-weight="600">4</tspan>  Terra chassi</text>
+          <text x="36" y="225"><tspan class="mono" font-weight="600">5</tspan>  Terra de sinal</text>
+          <text x="36" y="545"><tspan class="mono" font-weight="600">6</tspan>  CAN-H</text>
+          <text x="36" y="595"><tspan class="mono" font-weight="600">14</tspan>  CAN-L</text>
+        </g>
+        <text x="36" y="626" class="muted" font-size="11">12 V presente mesmo com a chave desligada</text>
+        <g class="pin"><circle cx="210" cy="120" r="5" style="fill:var(--w12)"/><circle cx="210" cy="170" r="5" style="fill:var(--gnd)"/><circle cx="210" cy="220" r="5" style="fill:var(--gnd)"/><circle cx="210" cy="540" r="5" style="fill:var(--canh)"/><circle cx="210" cy="590" r="5" style="fill:var(--canl)"/></g>
+
+        <!-- ===== fusível ===== -->
+        <rect x="255" y="110" width="60" height="20" rx="4" style="fill:var(--chip);stroke:var(--w12);stroke-width:2"/>
+        <path d="M262 120 H308" style="stroke:var(--w12);stroke-width:1.5"/>
+        <text x="285" y="148" text-anchor="middle" font-size="12" font-weight="600">Fusível 1 A</text>
+
+        <!-- ===== LM2596 ===== -->
+        <rect class="blk" x="360" y="70" width="170" height="180" rx="10"/>
+        <text x="445" y="96" text-anchor="middle" class="title" font-size="17">LM2596</text>
+        <text x="445" y="114" text-anchor="middle" class="muted" font-size="12">regulador 12 V → 5 V</text>
+        <g font-size="12" class="mono">
+          <text x="372" y="124">IN+</text><text x="372" y="174">IN−</text>
+          <text x="518" y="124" text-anchor="end">OUT+</text><text x="518" y="174" text-anchor="end">OUT−</text>
+        </g>
+        <text x="445" y="212" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--warn)">Ajuste 5,0–5,5 V no</text>
+        <text x="445" y="228" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--warn)">multímetro antes</text>
+        <g class="pin"><circle cx="360" cy="120" r="5" style="fill:var(--w12)"/><circle cx="360" cy="170" r="5" style="fill:var(--gnd)"/><circle cx="530" cy="120" r="5" style="fill:var(--w5)"/><circle cx="530" cy="170" r="5" style="fill:var(--gnd)"/></g>
+
+        <!-- ===== AMS1117-3.3 ===== -->
+        <rect class="blk" x="360" y="285" width="180" height="125" rx="10"/>
+        <text x="450" y="312" text-anchor="middle" class="title" font-size="17">AMS1117-3.3</text>
+        <text x="450" y="330" text-anchor="middle" class="muted" font-size="12">regulador 5 V → 3,3 V</text>
+        <text x="450" y="370" text-anchor="middle" class="muted" font-size="11">só para o transceptor</text>
+        <g font-size="12" class="mono">
+          <text x="528" y="319" text-anchor="end">IN</text><text x="528" y="354" text-anchor="end">GND</text><text x="528" y="389" text-anchor="end">OUT</text>
+        </g>
+        <g class="pin"><circle cx="540" cy="315" r="5" style="fill:var(--w5)"/><circle cx="540" cy="350" r="5" style="fill:var(--gnd)"/><circle cx="540" cy="385" r="5" style="fill:var(--w33)"/></g>
+
+        <!-- ===== SN65HVD230 ===== -->
+        <rect class="blk" x="380" y="440" width="160" height="180" rx="10"/>
+        <text x="460" y="645" text-anchor="middle" class="title" font-size="17">SN65HVD230</text>
+        <text x="460" y="663" text-anchor="middle" class="muted" font-size="12">transceptor CAN (3,3 V)</text>
+        <g font-size="12" class="mono">
+          <text x="392" y="544">CANH</text><text x="392" y="594">CANL</text>
+          <text x="528" y="464" text-anchor="end">3V3</text><text x="528" y="504" text-anchor="end">GND</text>
+          <text x="528" y="544" text-anchor="end">RX</text><text x="528" y="584" text-anchor="end">TX</text>
+          
+        </g>
+        <!-- resistor de 120 ohm a remover -->
+        <path d="M418 552 v6 l-6 3 l12 5 l-12 5 l12 5 l-6 3 v5" style="fill:none;stroke:var(--muted);stroke-width:1.5"/>
+        <path d="M406 558 L430 586 M430 558 L406 586" style="stroke:var(--warn);stroke-width:2.5"/>
+        <text x="438" y="570" font-size="11" font-weight="600" style="fill:var(--warn)">120 Ω:</text>
+        <text x="438" y="584" font-size="11" font-weight="600" style="fill:var(--warn)">remover</text>
+        <g class="pin"><circle cx="380" cy="540" r="5" style="fill:var(--canh)"/><circle cx="380" cy="590" r="5" style="fill:var(--canl)"/><circle cx="540" cy="460" r="5" style="fill:var(--w33)"/><circle cx="540" cy="500" r="5" style="fill:var(--gnd)"/><circle cx="540" cy="540" r="5" style="fill:var(--rx)"/><circle cx="540" cy="580" r="5" style="fill:var(--tx)"/></g>
+
+        <!-- ===== ESP32-2432S028 ===== -->
+        <rect class="blk" x="650" y="50" width="330" height="680" rx="12"/>
+        <text x="815" y="40" text-anchor="middle" class="title" font-size="17">ESP32-2432S028 (dash)</text>
+        <rect class="conn-new" x="650" y="95" width="132" height="200" rx="6"/>
+        <text x="716" y="90" text-anchor="middle" font-size="12" font-weight="600">P1 · único conector</text>
+        <g font-size="12" class="mono"><text x="664" y="124">VIN 5V</text><text x="664" y="174">GND</text><text x="664" y="234">RX · IO3</text><text x="664" y="274">TX · IO1</text></g>
+        <g class="pin"><circle cx="650" cy="120" r="5" style="fill:var(--w5)"/><circle cx="650" cy="170" r="5" style="fill:var(--gnd)"/><circle cx="650" cy="230" r="5" style="fill:var(--rx)"/><circle cx="650" cy="270" r="5" style="fill:var(--tx)"/></g>
+        <!-- tela -->
+        <rect x="806" y="95" width="156" height="128" rx="6" style="fill:var(--chip);stroke:var(--stroke);stroke-width:1.5"/>
+        <text x="884" y="152" text-anchor="middle" font-size="13" font-weight="600">Tela 2,8"</text>
+        <text x="884" y="170" text-anchor="middle" class="muted" font-size="11">ST7789 + toque</text>
+        <text x="806" y="262" font-size="12" class="muted">ESP32 · CAN interna (TWAI)</text>
+        <text x="806" y="280" font-size="12" class="muted">500 kbit/s</text>
+        <text x="806" y="304" font-size="12" class="muted">TX = GPIO1 → TX do módulo</text>
+        <text x="806" y="322" font-size="12" class="muted">RX = GPIO3 ← RX do módulo</text>
+        <!-- CN1 sem uso -->
+        <rect class="conn" x="650" y="440" width="122" height="80" rx="6" style="stroke-dasharray:5 4;opacity:.7"/>
+        <text x="711" y="435" text-anchor="middle" font-size="12" font-weight="600" class="muted">CN1</text>
+        <text x="711" y="476" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--warn)">não usado</text>
+        <text x="711" y="494" text-anchor="middle" font-size="11" class="muted">nada ligado</text>
+        <!-- USB -->
+        <rect x="770" y="706" width="46" height="20" rx="4" class="conn"/><text x="793" y="720" text-anchor="middle" font-size="10" class="mono">USB-C</text>
+        <rect x="830" y="706" width="52" height="20" rx="4" class="conn"/><text x="856" y="720" text-anchor="middle" font-size="10" class="mono">micro</text>
+        <text x="664" y="640" font-size="12" class="muted">USB: usa os mesmos pinos TX/RX do P1.</text>
+        <text x="664" y="656" font-size="12" font-weight="600" style="fill:var(--warn)">Para gravar pelo cabo, desconecte o P1.</text>
+        <text x="664" y="672" font-size="12" class="muted">No dia a dia, atualize pelo celular.</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--w12)"></i>+12 V</span>
+      <span><i style="background:var(--w5)"></i>+5 V (5,0–5,5 V)</span>
+      <span><i style="background:var(--w33)"></i>+3,3 V</span>
+      <span><i style="background:var(--gnd)"></i>Terra (GND), tudo ligado junto</span>
+      <span><i style="background:var(--canh)"></i>CAN-H</span>
+      <span><i style="background:var(--canl)"></i>CAN-L</span>
+      <span><i style="background:var(--tx)"></i>TX (ESP32 → transceptor)</span>
+      <span><i style="background:var(--rx)"></i>RX (transceptor → ESP32)</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Conector P1 da placa (o único usado)</h2>
+    <div class="card wrap">
+      <table>
+        <thead><tr><th>Pino do P1</th><th>Liga em</th><th>Observação</th></tr></thead>
+        <tbody>
+          <tr><td class="mono"><span class="sw" style="background:var(--w5)"></span>VIN</td><td class="mono">LM2596 OUT+</td><td>5,0 a 5,5 V (5,0–5,2 V já basta)</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--gnd)"></span>GND</td><td class="mono">LM2596 OUT− (terra comum)</td><td>Também é a referência dos sinais RX/TX</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--rx)"></span>RX (GPIO3)</td><td class="mono">SN65HVD230 RX</td><td>Entra no ESP32</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--tx)"></span>TX (GPIO1)</td><td class="mono">SN65HVD230 TX</td><td>Sai do ESP32</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:10px" class="lead">A ordem dos 4 pinos muda de uma placa para outra: confira o que está escrito ao lado do conector P1 na sua placa (VIN, TX, RX, GND) antes de montar o plugue.</p>
+  </section>
+
+  <section>
+    <h2>Lista completa de ligações</h2>
+    <div class="card wrap">
+      <table>
+        <thead><tr><th>De</th><th>Para</th><th>Observação</th></tr></thead>
+        <tbody>
+          <tr><td class="mono"><span class="sw" style="background:var(--w12)"></span>OBD2 pino 16</td><td class="mono">Fusível 1 A → LM2596 IN+</td><td>+12 V da bateria, sempre presente</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--gnd)"></span>OBD2 pino 4</td><td class="mono">LM2596 IN−</td><td>Terra do chassi</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--gnd)"></span>OBD2 pino 5</td><td class="mono">Mesmo terra (LM2596 IN−)</td><td>Terra de sinal: une a referência da CAN</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--w5)"></span>LM2596 OUT+</td><td class="mono">P1 VIN e AMS1117 IN</td><td>Emenda: os mesmos 5 V vão para os dois</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--gnd)"></span>LM2596 OUT−</td><td class="mono">P1 GND, AMS1117 GND, SN65HVD230 GND</td><td>Terra comum</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--w33)"></span>AMS1117 OUT</td><td class="mono">SN65HVD230 3V3</td><td>Medir 3,3 V antes de ligar</td></tr>
+          <tr class="new"><td class="mono"><span class="sw" style="background:var(--rx)"></span>SN65HVD230 RX</td><td class="mono">P1 RX (GPIO3)</td><td>Antes ia no IO22 do CN1 <span class="tag">mudou</span></td></tr>
+          <tr class="new"><td class="mono"><span class="sw" style="background:var(--tx)"></span>P1 TX (GPIO1)</td><td class="mono">SN65HVD230 TX</td><td>Antes vinha do IO27 do CN1 <span class="tag">mudou</span></td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--canh)"></span>SN65HVD230 CANH</td><td class="mono">OBD2 pino 6</td><td>Fio trançado com o CAN-L</td></tr>
+          <tr><td class="mono"><span class="sw" style="background:var(--canl)"></span>SN65HVD230 CANL</td><td class="mono">OBD2 pino 14</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card note">
+    <h2 style="margin:0">Atenção: ruído na CAN quando a placa liga</h2>
+    <p>Os pinos TX/RX do P1 são a porta serial do ESP32. Toda vez que a placa liga, o próprio chip escreve umas linhas de texto nesse TX por cerca de 30 ms, antes do programa do dash começar, e isso não dá para desligar por programa. Com o transceptor ligado ali, esse texto vira ruído na rede CAN do carro nesse instante. As outras centrais costumam descartar esses quadros com erro, mas pode aparecer algum código de falha de comunicação.</p>
+    <p>Se isso acontecer, dá para resolver sem ligar nada a mais no ESP32: um pequeno circuito de atraso (com um transistor) que só liga os 3,3 V do transceptor cerca de 1 segundo depois da placa. Sem alimentação, o transceptor fica "invisível" para a rede. Esse circuito ainda não está neste esquema.</p>
+  </section>
+
+  <section>
+    <h2>Antes de ligar no carro</h2>
+    <div class="card checks">
+      <div><b class="n">1</b><span>Instale no dash a <b>versão 3.9</b> do programa (CAN nos pinos do P1) <b>antes</b> de montar o chicote novo. As versões antigas usam o CN1 e não conversam com o carro nesta ligação.</span></div>
+      <div><b class="n">2</b><span>Ajuste o LM2596 com multímetro: 12 V na entrada, saída entre 5,0 e 5,5 V. Só então ligue a placa e o AMS1117.</span></div>
+      <div><b class="n">3</b><span>Com o LM2596 ajustado, meça a saída do AMS1117: tem que dar entre 3,25 e 3,35 V. Confira a marcação "3.3" no módulo.</span></div>
+      <div><b class="n">4</b><span>Alimente o SN65HVD230 só com os 3,3 V do AMS1117, nunca com 5 V.</span></div>
+      <div><b class="n">5</b><span>Confira a ordem dos pinos escrita ao lado do P1 na placa (VIN, TX, RX, GND).</span></div>
+      <div><b class="n">6</b><span>Retire o resistor de 120 Ω do módulo SN65HVD230 (marcado "121"), se houver: a rede do carro já tem terminação.</span></div>
+      <div><b class="n">7</b><span>Use o fusível de 1 A logo depois do pino 16.</span></div>
+      <div><b class="n">8</b><span>Para gravar pelo cabo USB, desconecte o plugue do P1 e desligue a alimentação do carro. No dia a dia, atualize pelo celular (aba Atualizar do site).</span></div>
+    </div>
+  </section>
+
+  <section class="card note">
+    <h2 style="margin:0">Consumo com o carro desligado</h2>
+    <p>O pino 16 tem 12 V o tempo todo. A placa com a tela acesa consome cerca de 100–150 mA e pode descarregar a bateria em alguns dias parado. Para deixar instalado, alimente o LM2596 por um 12 V pós-chave (um fusível da caixa que só tem tensão com a ignição ligada) em vez do pino 16. O terra e a CAN continuam ligados na tomada OBD2.</p>
+  </section>
+</main>
+</body>
+</html>
