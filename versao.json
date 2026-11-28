@@ -1,9 +1,10 @@
 {
-  "versao": "3.8",
-  "data": "27/11/2026",
-  "tamanho": 889376,
+  "versao": "3.9",
+  "data": "28/11/2026",
+  "tamanho": 864192,
   "notas": [
-    "Alerta que acabou de acender aparece na hora (não espera a vez dos outros)",
-    "Demo: IAT sobe e desce devagar (~40 a 76 °C) para testar alertas"
+    "CAN pelos pinos do conector P1 (TX = GPIO1, RX = GPIO3)",
+    "ATENÇÃO: só funciona com o chicote novo do esquema v3 (tudo pelo P1). Com o chicote antigo (CN1) o dash para de ler o carro",
+    "Serial desligada (os pinos TX/RX agora são da CAN)"
   ]
 }
