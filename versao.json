@@ -1,10 +1,10 @@
 {
-  "versao": "3.9",
+  "versao": "4.0",
   "data": "28/11/2026",
-  "tamanho": 864192,
+  "tamanho": 864432,
   "notas": [
-    "CAN pelos pinos do conector P1 (TX = GPIO1, RX = GPIO3)",
-    "ATENÇÃO: só funciona com o chicote novo do esquema v3 (tudo pelo P1). Com o chicote antigo (CN1) o dash para de ler o carro",
-    "Serial desligada (os pinos TX/RX agora são da CAN)"
+    "Nova opção 'Girar tela' na CONFIG: gira a tela 180° (e o toque junto) para instalar com o conector P1 do lado esquerdo; fica salva",
+    "Linha de Alertas da CONFIG ficou mais curta (mostra 'ligados de criados')",
+    "ATENÇÃO: igual à 3.9, só funciona com o chicote novo do esquema v3 (tudo pelo P1). Com o chicote antigo (CN1) o dash para de ler o carro"
   ]
 }
