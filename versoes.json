@@ -1,5 +1,16 @@
 [
   {
+    "versao": "4.1",
+    "data": "01/12/2026",
+    "tamanho": 895024,
+    "notas": [
+      "Visual novo No Lift Works: azul-marinho, creme, laranja e vermelho, fonte Saira",
+      "Tela de abertura NO LIFT WORKS, conta-giros de 3 faixas, novo shift light, alertas, TC e configurações",
+      "Só funciona com o chicote novo pelo P1 (igual à 3.9/4.0)"
+    ],
+    "arquivo": "versoes/4.1/firmware.bin"
+  },
+  {
     "versao": "4.0",
     "data": "28/11/2026",
     "tamanho": 864432,
