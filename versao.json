@@ -1,10 +1,10 @@
 {
-  "versao": "4.0",
-  "data": "28/11/2026",
-  "tamanho": 864432,
+  "versao": "4.1",
+  "data": "01/12/2026",
+  "tamanho": 895024,
   "notas": [
-    "Nova opção 'Girar tela' na CONFIG: gira a tela 180° (e o toque junto) para instalar com o conector P1 do lado esquerdo; fica salva",
-    "Linha de Alertas da CONFIG ficou mais curta (mostra 'ligados de criados')",
-    "ATENÇÃO: igual à 3.9, só funciona com o chicote novo do esquema v3 (tudo pelo P1). Com o chicote antigo (CN1) o dash para de ler o carro"
+    "Visual novo No Lift Works: azul-marinho, creme, laranja e vermelho, fonte Saira",
+    "Tela de abertura NO LIFT WORKS, conta-giros de 3 faixas, novo shift light, alertas, TC e configurações",
+    "Só funciona com o chicote novo pelo P1 (igual à 3.9/4.0)"
   ]
 }
