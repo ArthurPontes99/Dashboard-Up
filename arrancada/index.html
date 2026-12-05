@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0e">
+<title>Arrancada · Dash Up TSI</title>
+<link rel="stylesheet" href="../app.css?v=9">
+<style>
+  .live { text-align: center; padding: 18px 16px 16px; }
+  .state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: .06em;
+           text-transform: uppercase; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+  .state i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .state.R { background: var(--green-soft); color: var(--green); }
+  .state.C { background: var(--orange-soft); color: var(--orange); }
+  .state.C i { animation: pulse .6s infinite; }
+  .state.N { background: var(--red-soft); color: var(--red); }
+  .speed { font-size: 92px; font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; margin-top: 14px; }
+  .speed small { font-size: 18px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+  .timer { font-size: 40px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--orange); min-height: 48px; margin-top: 4px; }
+  .hint { color: var(--muted); font-size: 15px; margin-top: 2px; min-height: 22px; }
+  .sats { color: var(--faint); font-size: 12px; margin-top: 10px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .res { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .res .n { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+  .res .v { font-size: 26px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .res .v small { font-size: 13px; color: var(--muted); font-weight: 600; margin-left: 2px; }
+  .res .b { font-size: 12px; color: var(--faint); min-height: 1.3em; }
+  .res.fresh { border-color: rgba(255, 159, 10, .55); background: var(--orange-soft); }
+  .res.fresh .v { color: var(--orange); }
+  .chart-card h3 { margin: 0 0 2px; font-size: 16px; }
+  .chart-card .s { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .chart { position: relative; }
+  .chart svg { width: 100%; height: auto; display: block; touch-action: none; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 8px;
+         padding: 4px 8px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translate(-50%, -120%); }
+  .row-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .row-actions .btn { flex: 1; }
+  .hist-t { font-variant-numeric: tabular-nums; }
+  .slope { color: var(--orange); }
+  .rg { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .rg b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .rg span { color: var(--muted); font-size: 13px; flex: 1; }
+  .chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 10px; }
+  .pchip { appearance: none; border: 1px dashed var(--border-2); background: transparent; color: var(--text); border-radius: 999px;
+           padding: 6px 11px; font: 600 13px var(--font); cursor: pointer; }
+  .rg-add { display: flex; align-items: center; gap: 6px; }
+  .rg-add input { width: 76px; padding: 8px 10px; font-size: 15px; }
+  .rg-add span { color: var(--muted); font-size: 13px; }
+  .rg-add .btn { margin-left: auto; }
+  .preset-t { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 12px; }
+  .preset-t + .chips-row { margin-top: 6px; }
+  .seg button:disabled { opacity: .45; }
+</style>
+</head>
+<body data-page="arrancada" data-base="../" data-ble="1">
+<main class="page">
+  <h1 class="page-title">GPS · Arrancada e circuito</h1>
+  <p class="page-sub">O dash só grava quando você liga um modo. Os tempos são do GPS do dash.</p>
+  <div id="msg" hidden></div>
+
+  <div class="sticky-action" id="startBox" style="margin-top:0;margin-bottom:12px"><button class="btn block" id="start">Conectar ao dash</button></div>
+
+  <div class="card" id="modeCard">
+    <div class="seg" id="modes">
+      <button data-m="0">Desligado</button><button data-m="1">Arrancada</button><button data-m="2">Circuito</button>
+    </div>
+    <p class="small muted" id="modeHelp" style="margin:10px 2px 0"></p>
+  </div>
+
+  <div class="card live" style="margin-top:12px">
+    <span class="state" id="state"><i></i><span>Desconectado</span></span>
+    <div class="speed"><span id="speed">–</span><small>km/h</small></div>
+    <div class="timer" id="timer"></div>
+    <div class="hint" id="hint">Conecte ao dash para começar</div>
+    <div class="sats" id="sats"></div>
+  </div>
+
+  <div id="dragBox">
+    <h2 class="section-title">Faixas para medir <small id="rgCount"></small></h2>
+    <div class="card">
+      <div id="rgList"></div>
+      <div class="preset-t">Velocidade</div>
+      <div class="chips-row" id="presets"></div>
+      <div class="preset-t">Distância (saindo parado)</div>
+      <div class="chips-row" id="presetsD"></div>
+      <div class="seg" id="rgKind" style="margin:4px 0 10px"><button data-k="v" class="on">Por velocidade</button><button data-k="d">Por distância</button></div>
+      <div class="rg-add" id="addV">
+        <input type="number" id="rgLo" inputmode="numeric" placeholder="de" min="0" max="290">
+        <span>a</span>
+        <input type="number" id="rgHi" inputmode="numeric" placeholder="até" min="10" max="300">
+        <span>km/h</span>
+        <button class="btn small secondary" id="rgAdd">Adicionar</button>
+      </div>
+      <div class="rg-add" id="addD" hidden>
+        <span>0 a</span>
+        <input type="number" id="rgM" inputmode="decimal" placeholder="metros" min="5" max="804.7" style="width:100px">
+        <span>m</span>
+        <button class="btn small secondary" id="rgAddD">Adicionar</button>
+      </div>
+      <button class="btn block" id="rgSave" style="margin-top:12px" disabled>Enviar faixas ao dash</button>
+      <p class="small muted" style="margin:10px 2px 0">Até 6, misturando velocidade e distância. A gravação de cada puxada vai até 2 km/h depois da maior velocidade (ex.: 100-200 para em 202 km/h) e 10 m depois da maior distância. 0-X e as distâncias começam ao sair parado; as outras, ao passar pela velocidade inicial. Distância vai até 1/2 milha (804,7 m).</p>
+    </div>
+
+    <h2 class="section-title">Tempos <small>laranja = acabou de medir</small></h2>
+    <div class="grid" id="results"></div>
+    <div class="row-actions" id="runBox" hidden><button class="btn secondary" id="reset">Zerar tempos do dash</button></div>
+
+    <h2 class="section-title">Gráfico</h2>
+    <div class="card chart-card">
+      <h3 id="chTitle">Velocidade × tempo</h3>
+      <div class="s" id="chSub">Aparece aqui depois do primeiro tempo medido.</div>
+      <div class="chart" id="chart"></div>
+    </div>
+
+    <h2 class="section-title">Histórico neste celular <button class="btn small secondary" id="csv">Exportar CSV</button></h2>
+    <div class="card flush" id="hist"></div>
+  </div>
+
+  <p class="small muted" style="margin:14px 4px">Deixe o celular preso no suporte. Os arquivos ficam no cartão do dash, na pasta <b>logs</b> (arrancada_… e circuito_…). Use só em pista ou local fechado.</p>
+</main>
+<script src="../app.js?v=9"></script>
+<script>
+const { Dash, notice, bleError } = App;
+const $ = id => document.getElementById(id);
+const DEMO = new URLSearchParams(location.search).has("demo");
+const PRESETS = ["0-60", "0-100", "60-100", "80-120", "100-150", "100-200", "0-200"];
+// Distância: "d" + decímetros (igual ao dash). 60 ft = 18,3 m; 330 ft = 100,6 m; milha = 1609,3 m
+const PRESETS_D = ["d183", "d1006", "d1000", "d2012", "d4023", "d8047"];
+const DIST_NAMES = { d183: "60 ft", d1006: "330 ft", d2012: "1/8 milha", d4023: "1/4 milha", d8047: "1/2 milha" };
+const isDist = r => r[0] === "d";
+const label = r => isDist(r) ? (DIST_NAMES[r] || (+r.slice(1) / 10).toLocaleString("pt-BR") + " m") : r + " km/h";
+const rangeKey = r => isDist(r) ? [1, +r.slice(1), 0] : [0, ...r.split("-").map(Number)];
+const MAXR = 6;
+const STATES = {
+  N: ["Sem GPS", "Confira a antena e a ligação do GPS"], P: ["Procurando", "Esperando os satélites"],
+  W: ["Retomada", "Para medir 0-X, pare o carro"], R: ["Pronto", "Pode acelerar!"], C: ["Cronometrando", ""],
+  O: ["GPS ok", ""],
+};
+const MODE_HELP = [
+  "Nada é gravado nem cronometrado.",
+  "Mede as faixas abaixo sozinho, pelo GPS, e grava no cartão só cada puxada.",
+  "Grava tudo no cartão (GPS + motor, 10 por segundo) até desligar o carro ou voltar para Desligado.",
+];
+const fmt = v => v == null || isNaN(v) ? "–" : v.toFixed(2);
+const fmtClock = s => s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
+                                : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const HKEY = DEMO ? "dash.arrancada.demo" : "dash.arrancada.hist";  // a demonstração não mistura com os tempos de verdade
+
+// ---------- estado
+let mode = -1;               // modo no dash (-1 = desconhecido)
+let ranges = [];             // ["0-100", "100-200"] como estão no dash (ou sendo editadas)
+let rangesDirty = false;     // editadas no celular, ainda não enviadas
+let results = {};            // "0-100" -> {last, best, fresh}
+let trail = [];              // últimas leituras [hora UTC s, km/h] (60 s)
+let connected = false, stopping = false, wake = null, dragCh = null;
+
+function renderMode() {
+  $("modes").querySelectorAll("button").forEach(b => {
+    b.classList.toggle("on", +b.dataset.m === mode);
+    b.disabled = !connected;
+  });
+  $("modeHelp").textContent = mode >= 0 ? MODE_HELP[mode] : "Conecte ao dash para escolher o modo.";
+  $("dragBox").hidden = mode === 0 || mode === 2;
+}
+
+const rangeOk = (lo, hi) => Number.isInteger(lo) && Number.isInteger(hi) && lo >= 0 && hi > lo && hi <= 300;
+const sortRanges = () => ranges.sort((a, b) => { const x = rangeKey(a), y = rangeKey(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+function renderRanges() {
+  $("rgCount").textContent = `${ranges.length}/${MAXR}`;
+  $("rgList").innerHTML = ranges.length ? ranges.map((r, i) =>
+    `<div class="rg"><b>${isDist(r) ? label(r) : r}</b><span>${isDist(r) ? "saindo parado" : "km/h"}</span><button class="btn small secondary" data-i="${i}" aria-label="Tirar ${label(r)}">✕</button></div>`).join("")
+    : '<p class="small muted" style="margin:0 0 8px">Nenhuma faixa. Escolha abaixo.</p>';
+  $("rgList").querySelectorAll("button").forEach(b => b.onclick = () => { ranges.splice(+b.dataset.i, 1); rangesDirty = true; renderRanges(); });
+  for (const [box, list] of [["presets", PRESETS], ["presetsD", PRESETS_D]]) {
+    $(box).innerHTML = list.filter(p => !ranges.includes(p)).map(p => `<button class="pchip" data-r="${p}">+ ${isDist(p) ? label(p) : p}</button>`).join("");
+    $(box).querySelectorAll("button").forEach(b => b.onclick = () => addRange(b.dataset.r));
+  }
+  $("rgSave").disabled = !connected || !rangesDirty || !ranges.length;
+  $("rgSave").textContent = rangesDirty ? "Enviar faixas ao dash" : "Faixas iguais às do dash";
+  renderResults();
+}
+function addRange(r) {
+  if (ranges.length >= MAXR) { notice($("msg"), "warn", `No máximo ${MAXR} faixas.`); return; }
+  if (!ranges.includes(r)) { ranges.push(r); sortRanges(); rangesDirty = true; }
+  notice($("msg"), "", "");
+  renderRanges();
+}
+$("rgAdd").onclick = () => {
+  const lo = +$("rgLo").value, hi = +$("rgHi").value;
+  if ($("rgLo").value === "" || $("rgHi").value === "" || !rangeOk(lo, hi)) {
+    notice($("msg"), "warn", "Faixa inválida: a velocidade final tem que ser maior que a inicial, até 300 km/h.");
+    return;
+  }
+  addRange(`${lo}-${hi}`);
+  $("rgLo").value = $("rgHi").value = "";
+};
+$("rgAddD").onclick = () => {
+  const m = parseFloat(String($("rgM").value).replace(",", "."));
+  if (!(m >= 5 && m <= 804.7)) { notice($("msg"), "warn", "Distância inválida: de 5 a 804,7 m (1/2 milha)."); return; }
+  addRange("d" + Math.round(m * 10));
+  $("rgM").value = "";
+};
+$("rgKind").querySelectorAll("button").forEach(b => b.onclick = () => {
+  $("rgKind").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  $("addV").hidden = b.dataset.k !== "v"; $("addD").hidden = b.dataset.k !== "d";
+});
+$("rgSave").onclick = async () => {
+  try {
+    if (!DEMO) {
+      const ok = Dash.waitMsg(m => m === "OK", 4000);
+      await Dash.send("DRAG SET " + ranges.join(","));
+      await ok;
+    }
+    rangesDirty = false;
+    results = {};
+    renderRanges();
+    notice($("msg"), "ok", "Faixas gravadas no dash. Os tempos foram zerados.");
+  } catch (e) { notice($("msg"), "err", "Não deu para enviar: " + (bleError(e) || "")); }
+};
+
+function renderResults() {
+  $("results").innerHTML = ranges.length ? ranges.map(r => {
+    const x = results[r] || {};
+    const best = (x.trap != null ? `${Math.round(x.trap)} km/h na chegada` : "") +
+                 (x.best != null && x.best !== x.last ? (x.trap != null ? " · " : "") + "melhor " + fmt(x.best) : "");
+    return `<div class="res ${x.fresh ? "fresh" : ""}"><div class="n">${label(r)}</div>
+      <div class="v">${fmt(x.last)}<small>s</small></div><div class="b">${best}</div></div>`;
+  }).join("") : "";
+}
+
+// ---------- mensagens do dash
+function onDrag(text) {
+  const kind = text[0], p = text.slice(2).split(";");
+  if (kind === "S") {
+    const [st, v, t, sats, tod, m, rec, recS, sd] = p;
+    if (m !== undefined && +m !== mode) { mode = +m; renderMode(); }
+    let [lbl, hint] = STATES[st] || ["?", ""];
+    let cls = st, timer = t === "" ? "" : (+t).toFixed(1) + " s";
+    if (mode === 0 && st === "O") hint = "Nada sendo gravado";
+    if (mode === 2) {  // circuito: o que importa é a gravação
+      if (sd === "1") { lbl = "Gravando"; cls = "C"; timer = fmtClock(+recS || 0); hint = "Para ao desligar o carro"; }
+      else { lbl = "Sem cartão"; cls = "N"; timer = ""; hint = "Coloque o cartão microSD no dash"; }
+    } else if (mode === 1 && rec === "1" && st !== "C") hint = "Gravando a puxada";
+    $("state").className = "state " + cls;
+    $("state").querySelector("span").textContent = lbl;
+    $("speed").textContent = v === "" ? "–" : Math.round(+v);
+    $("timer").textContent = timer;
+    $("hint").textContent = hint;
+    $("sats").textContent = +sats ? sats + " satélites" : "";
+    if (tod !== "" && v !== "") {
+      trail.push([+tod, +v]);
+      while (trail.length && trail[trail.length - 1][0] - trail[0][0] > 60) trail.shift();
+    }
+  } else if (kind === "T") {
+    const [range, last, best, slope, start, trapS] = p;
+    const trap = trapS ? +trapS : null;  // distância: velocidade na chegada
+    for (const k in results) results[k].fresh = false;
+    results[range] = { last: +last, best: +best, fresh: true, trap };
+    renderResults();
+    const t0 = +start, t1 = t0 + +last;
+    const pts = trail.filter(([t]) => t >= t0 - 1 && t <= t1 + 1).map(([t, v]) => [+(t - t0).toFixed(2), v]);
+    const e = { id: Date.now(), range, time: +last, slope: slope === "" ? null : +slope, trap, pts };
+    const h = loadHist(); h.unshift(e); saveHist(h.slice(0, 200));
+    showRun(e);
+    renderHist();
+    if (navigator.vibrate) navigator.vibrate(120);
+  }
+}
+function onCtrlTable(m) {  // "DRG <modo>;0-60,5.42,5.42;0-100,,;..."
+  const parts = m.slice(4).split(";");
+  mode = +parts.shift();
+  ranges = []; results = {};
+  for (const part of parts) {
+    const [r, last, best] = part.split(",");
+    if (!r) continue;
+    ranges.push(r);
+    results[r] = { last: last === "" ? null : +last, best: best === "" ? null : +best, fresh: false };
+  }
+  rangesDirty = false;
+  renderMode(); renderRanges();
+}
+
+async function setMode(m) {
+  try {
+    if (!DEMO) {
+      const ok = Dash.waitMsg(x => x === "OK", 4000);
+      await Dash.send("MODE " + m);
+      await ok;
+    } else demoMode(m);
+    mode = m;
+    renderMode();
+  } catch (e) { notice($("msg"), "err", "Não deu para trocar o modo: " + (bleError(e) || "")); }
+}
+$("modes").querySelectorAll("button").forEach(b => b.onclick = () => setMode(+b.dataset.m));
+
+// ---------- conexão
+const onDragEv = ev => onDrag(new TextDecoder().decode(ev.target.value));
+async function attach() {
+  if (!Dash.info.drag) throw new Error("o dash precisa da versão 4.4 ou mais nova. Atualize na aba Atualizar");
+  dragCh = await Dash.char("drag");
+  dragCh.addEventListener("characteristicvaluechanged", onDragEv);
+  await dragCh.startNotifications();
+  const tab = Dash.waitMsg(m => m.startsWith("DRG"), 4000, "o dash não mandou os tempos");
+  await Dash.send("DRAG?");
+  onCtrlTable(await tab);
+  if (!armed) { armed = true; await Dash.send("DRAG ARM"); }  // o dash mostra a página GPS (só na primeira vez)
+}
+let armed = false;
+
+// conectado (agora, ao abrir a aba, ou ao reconectar): liga os avisos do GPS
+async function ready() {
+  try {
+    await attach();
+    running();
+  } catch (e) {
+    const why = bleError(e);
+    if (why) notice($("msg"), "err", "Não deu certo: " + why);
+  }
+}
+function running() {
+  connected = true; stopping = false;
+  $("startBox").hidden = true; $("runBox").hidden = false;
+  renderMode(); renderRanges();
+  if (!wake) navigator.wakeLock && navigator.wakeLock.request("screen").then(w => { wake = w; }).catch(() => {});
+  notice($("msg"), "", "");
+}
+
+async function start() {  // botão (quando entrou sem conectar)
+  $("start").disabled = true;
+  try {
+    if (DEMO) { demoStart(); running(); }
+    else if (Dash.connected) await ready();
+    else await Dash.connect();  // ao conectar, ready() roda sozinho (whenConnected abaixo)
+  } catch (e) {
+    const why = bleError(e);
+    if (why) notice($("msg"), "err", "Não deu certo: " + why);
+  } finally { $("start").disabled = false; }
+}
+if (!DEMO) Dash.whenConnected(ready);
+
+Dash.onDisconnect = ({ manual } = {}) => {
+  if (!connected) return;
+  if (manual) { finish(); return; }
+  notice($("msg"), "warn", "Conexão perdida. Reconectando sozinho… o dash continua medindo e gravando.");
+  $("state").className = "state"; $("state").querySelector("span").textContent = "Reconectando";
+};
+
+function finish() {
+  connected = false;
+  try { wake && wake.release(); } catch (_) {}
+  wake = null;
+  $("startBox").hidden = false; $("runBox").hidden = true;
+  $("state").className = "state"; $("state").querySelector("span").textContent = "Desconectado";
+  $("speed").textContent = "–"; $("timer").textContent = ""; $("sats").textContent = "";
+  $("hint").textContent = "Conecte ao dash para começar";
+  renderMode(); renderRanges();
+}
+$("start").onclick = start;
+$("reset").onclick = async () => {
+  if (!confirm("Zerar os tempos guardados no dash? (o histórico do celular continua)")) return;
+  try { if (!DEMO) await Dash.send("DRAG RESET"); results = {}; renderResults(); } catch (e) { notice($("msg"), "err", bleError(e)); }
+};
+document.addEventListener("visibilitychange", async () => {
+  if (connected && document.visibilityState === "visible") { try { wake = await navigator.wakeLock.request("screen"); } catch (_) {} }
+});
+
+// ---------- gráfico velocidade × tempo (uma série; marcas no início e no fim da faixa)
+function showRun(e) {
+  const pmax = e.pts && e.pts.length ? Math.max(...e.pts.map(p => p[1])) : 0;
+  const [lo, hi] = isDist(e.range) ? [0, e.trap || pmax] : e.range.split("-").map(Number);
+  const d = new Date(e.id);
+  $("chTitle").textContent = `${label(e.range)} em ${fmt(e.time)} s`;
+  $("chSub").textContent = `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}` +
+    (e.trap != null ? ` · ${Math.round(e.trap)} km/h na chegada` : "") +
+    (e.slope != null && Math.abs(e.slope) >= 1 ? ` · ${e.slope > 0 ? "subida" : "descida"} de ${Math.abs(e.slope).toFixed(1)}%` : "");
+  const box = $("chart");
+  if (!e.pts || e.pts.length < 2) { box.innerHTML = '<p class="small muted">Sem leituras para o gráfico (celular conectou depois).</p>'; return; }
+  const W = 340, H = 210, L = 34, R = 10, T = 10, B = 26;
+  const tMin = Math.min(0, e.pts[0][0]), tMax = Math.max(e.time, e.pts[e.pts.length - 1][0]);
+  const vMax = Math.ceil(Math.max(hi, ...e.pts.map(p => p[1])) / 20) * 20, vMin = Math.max(0, Math.floor((lo - 20) / 20) * 20);
+  const x = t => L + (t - tMin) / (tMax - tMin) * (W - L - R), y = v => T + (1 - (v - vMin) / (vMax - vMin)) * (H - T - B);
+  let g = "";
+  for (let v = vMin; v <= vMax; v += 20)
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-width="1"/>
+          <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--faint)">${v}</text>`;
+  const step = tMax - tMin > 12 ? 4 : tMax - tMin > 6 ? 2 : 1;
+  for (let t = Math.ceil(tMin); t <= tMax; t += step)
+    g += `<text x="${x(t)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--faint)">${t}s</text>`;
+  // faixa medida: do início (0 s) ao fim (tempo)
+  g += `<rect x="${x(0)}" y="${T}" width="${x(e.time) - x(0)}" height="${H - T - B}" fill="var(--orange-soft)"/>`;
+  g += `<line x1="${x(e.time)}" x2="${x(e.time)}" y1="${T}" y2="${H - B}" stroke="var(--orange)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  g += `<text x="${x(e.time) - 4}" y="${H - B - 6}" text-anchor="end" font-size="11" font-weight="700" fill="var(--text)">${fmt(e.time)} s</text>`;
+  const path = e.pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(Math.max(vMin, p[1])).toFixed(1)).join("");
+  g += `<path d="${path}" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g += `<line id="cx" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>
+        <circle id="cd" r="4" fill="var(--orange)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Velocidade em função do tempo">${g}
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/></svg><div class="tip" hidden></div>`;
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip");
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) / r.width * W;
+    const t = tMin + (sx - L) / (W - L - R) * (tMax - tMin);
+    let best = e.pts[0];
+    for (const p of e.pts) if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+    const px = x(best[0]), py = y(Math.max(vMin, best[1]));
+    for (const [id, a, b] of [["cx", "x1", "x2"]]) { const l = svg.getElementById(id); l.setAttribute(a, px); l.setAttribute(b, px); l.setAttribute("visibility", "visible"); }
+    const c = svg.getElementById("cd"); c.setAttribute("cx", px); c.setAttribute("cy", py); c.setAttribute("visibility", "visible");
+    tip.hidden = false; tip.style.left = px / W * r.width + "px"; tip.style.top = py / H * r.height + "px";
+    tip.textContent = `${best[0].toFixed(1)} s · ${Math.round(best[1])} km/h`;
+  };
+  const leave = () => { tip.hidden = true; svg.getElementById("cx").setAttribute("visibility", "hidden"); svg.getElementById("cd").setAttribute("visibility", "hidden"); };
+  svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move); svg.addEventListener("pointerleave", leave);
+}
+
+// ---------- histórico (no celular)
+function loadHist() { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch (_) { return []; } }
+function saveHist(h) { try { localStorage.setItem(HKEY, JSON.stringify(h)); } catch (_) {} }
+function renderHist() {
+  const h = loadHist(), box = $("hist");
+  if (!h.length) { box.innerHTML = '<div class="list-row"><div class="grow s">Nenhum tempo ainda.</div></div>'; return; }
+  const bestOf = {};
+  for (const e of h) if (!(e.range in bestOf) || e.time < bestOf[e.range]) bestOf[e.range] = e.time;
+  box.innerHTML = "";
+  for (const e of h.slice(0, 50)) {
+    const d = new Date(e.id), row = document.createElement("div");
+    row.className = "list-row";
+    const slope = e.slope != null && Math.abs(e.slope) >= 1 ? ` · <span class="slope">${e.slope > 0 ? "subida" : "descida"} ${Math.abs(e.slope).toFixed(1)}%</span>` : "";
+    const trap = e.trap != null ? ` · ${Math.round(e.trap)} km/h na chegada` : "";
+    row.innerHTML = `<div class="grow" style="cursor:pointer"><div class="t hist-t">${label(e.range)} · ${fmt(e.time)} s${e.time === bestOf[e.range] ? " 🏆" : ""}</div>
+      <div class="s">${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}${trap}${slope}</div></div>
+      <button class="btn small secondary" aria-label="Apagar">✕</button>`;
+    row.querySelector(".grow").onclick = () => { showRun(e); $("chart").scrollIntoView({ behavior: "smooth", block: "center" }); };
+    row.querySelector("button").onclick = () => { if (confirm("Apagar este tempo?")) { saveHist(loadHist().filter(x => x.id !== e.id)); renderHist(); } };
+    box.appendChild(row);
+  }
+}
+$("csv").onclick = () => {
+  const h = loadHist();
+  if (!h.length) return;
+  const lines = ["data;hora;faixa;tempo (s);vel. na chegada (km/h);inclinação (%)"];
+  for (const e of h) {
+    const d = new Date(e.id);
+    lines.push([d.toLocaleDateString("pt-BR"), d.toLocaleTimeString("pt-BR"), label(e.range), fmt(e.time).replace(".", ","),
+                e.trap == null ? "" : e.trap.toFixed(1).replace(".", ","),
+                e.slope == null ? "" : String(e.slope).replace(".", ",")].join(";"));
+  }
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "arrancadas_up.csv";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+};
+
+// ---------- demonstração sem o dash (?demo): modo arrancada, uma saída parada até ~135 km/h
+let demoT = null, demoM = 1, demoRecAt = 0;
+function demoMode(m) { demoM = m; demoRecAt = Date.now(); }
+function demoStart() {
+  let tod = 54000, v = 0, phase = 0, t0 = null, rec = false, target = 0, dist = 0;
+  onCtrlTable("DRG 1;0-100,,;100-150,,;d183,,;d4023,,");
+  const pend = {};
+  demoT = setInterval(() => {
+    const pv = v, pd = dist; tod += 0.1; phase += 0.1;
+    if (demoM === 1 && phase > 2 && v < 160) v = Math.max(0, v + 1.2 * (1 - Math.pow(v / 192, 2.2)));
+    if (t0 != null) dist += (pv + v) / 2 / 3.6 * 0.1;
+    if (demoM === 1 && phase > 2 && t0 == null) {
+      t0 = tod - 0.1 + (0.5 - pv) / (v - pv) * 0.1; rec = true;
+      target = Math.max(...ranges.filter(r => !isDist(r)).map(r => +r.split("-")[1])) + 2;
+    }
+    if (v >= target) rec = false;
+    const st = demoM !== 1 ? "O" : phase < 1 ? "W" : t0 == null ? "R" : v >= 160 ? "W" : "C";
+    const recS = demoM === 2 ? Math.floor((Date.now() - demoRecAt) / 1000) : 0;
+    onDrag(`S ${st};${v.toFixed(1)};${st === "C" ? (tod - t0).toFixed(2) : ""};9;${tod.toFixed(2)};${demoM};${demoM === 2 || rec ? 1 : 0};${recS};1`);
+    if (demoM !== 1) return;
+    for (const r of ranges) {
+      if (isDist(r)) {  // distância: tempo e velocidade ao passar da linha
+        const D = +r.slice(1) / 10;
+        if (t0 != null && pd < D && dist >= D && !pend[r]) {
+          const f = (D - pd) / (dist - pd), tt = tod - 0.1 + f * 0.1 - t0;
+          onDrag(`T ${r};${tt.toFixed(2)};${tt.toFixed(2)};0.4;${t0.toFixed(2)};${(pv + f * (v - pv)).toFixed(1)}`);
+          pend[r] = true;
+        }
+        continue;
+      }
+      const [lo, hi] = r.split("-").map(Number);
+      const cross = s => tod - 0.1 + (s - pv) / (v - pv) * 0.1;
+      if (lo === 0 && t0 != null && !(r in pend)) pend[r] = t0;
+      if (lo > 0 && pv < lo && v >= lo) pend[r] = cross(lo);
+      if (pend[r] != null && pv < hi && v >= hi) {
+        const tt = cross(hi) - pend[r];
+        onDrag(`T ${r};${tt.toFixed(2)};${tt.toFixed(2)};${lo === 0 ? "0.4" : ""};${pend[r].toFixed(2)}`);
+        pend[r] = null;
+      }
+    }
+  }, 100);
+}
+function demoStop() { clearInterval(demoT); }
+
+renderMode();
+renderRanges();
+renderHist();
+if (!DEMO && !Dash.supported()) notice($("msg"), "warn", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app <b>Bluefy</b>.");
+const qs = new URLSearchParams(location.search);
+if (DEMO && qs.has("auto")) start().then(() => { if (qs.has("circuito")) setMode(2); });
+</script>
+</body>
+</html>
