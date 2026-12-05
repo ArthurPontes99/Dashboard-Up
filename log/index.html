@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0b0e">
 <title>Gravar · Dash Up TSI</title>
-<link rel="stylesheet" href="../app.css?v=7">
+<link rel="stylesheet" href="../app.css?v=9">
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { position: relative; }
@@ -58,7 +58,7 @@
   <h2 class="section-title">Gravações neste celular</h2>
   <div class="card flush" id="sessions"></div>
 </main>
-<script src="../app.js?v=7"></script>
+<script src="../app.js?v=9"></script>
 <script>
 const { Dash, notice, bleError, PARAMS } = App;
 const $ = id => document.getElementById(id);
@@ -168,28 +168,50 @@ async function start() {
   } finally { $("start").disabled = false; }
 }
 
-// Bluetooth caiu no meio: tenta voltar sozinho, na mesma gravação
-Dash.onDisconnect = async () => {
+// Bluetooth caiu no meio: o site reconecta sozinho e a gravação continua na mesma sessão
+let lostTimer = null;
+Dash.onDisconnect = ({ manual } = {}) => {
+  updateStart();
   if (stopping || !session) return;
-  for (let i = 1; i <= 10 && !stopping; i++) {
-    notice($("msg"), "warn", `Conexão perdida. Reconectando (${i}/10)… a gravação continua salva.`);
-    await new Promise(r => setTimeout(r, 2000));
-    try { await Dash.open(); await attach(); return; } catch (_) {}
-  }
-  if (!stopping) { notice($("msg"), "err", "Não consegui reconectar. A gravação foi salva até aqui."); await finish(); }
+  if (manual) { notice($("msg"), "ok", "Desconectado. A gravação foi salva até aqui."); finish(); return; }
+  notice($("msg"), "warn", "Conexão perdida. Reconectando… a gravação continua salva.");
+  clearTimeout(lostTimer);
+  lostTimer = setTimeout(() => {  // 1 minuto sem voltar: encerra (o que chegou fica salvo)
+    if (session && !stopping && !Dash.connected) {
+      notice($("msg"), "err", "Não consegui reconectar. A gravação foi salva até aqui.");
+      finish();
+    }
+  }, 60000);
 };
+Dash.whenConnected(async () => {
+  updateStart();
+  if (!session || stopping) return;
+  clearTimeout(lostTimer);
+  try { await attach(); } catch (e) { notice($("msg"), "err", "Reconectou, mas não voltou a gravar: " + (bleError(e) || "")); }
+});
+function updateStart() {
+  $("start").lastChild.textContent = Dash.connected ? "Começar a gravar" : "Conectar e gravar";
+}
 
 async function stop() {
   stopping = true;
   try { await Dash.send("LOG STOP"); } catch (_) {}
-  Dash.disconnect();
+  detach();
   notice($("msg"), "ok", "Gravação salva. Veja abaixo ou abra em Gráficos.");
   await finish();
+}
+function detach() {  // para de receber as linhas (a conexão continua para as outras abas)
+  if (!logCh) return;
+  logCh.removeEventListener("characteristicvaluechanged", onLine);
+  try { logCh.stopNotifications().catch(() => {}); } catch (_) {}
+  logCh = null;
 }
 
 async function finish() {
   stopping = true;
+  clearTimeout(lostTimer);
   await new Promise(r => setTimeout(r, 1200));  // deixa gravar o último segundo
+  detach();
   session = null;
   try { wake && await wake.release(); } catch (_) {}
   wake = null;
@@ -212,7 +234,7 @@ async function renderSessions() {
       <div class="s">${fmtDur(s.dur || 0)} · ${s.rows} linhas · ${s.params.length} dados</div></div>
       <div class="sess-actions"><button class="btn small gra">Gráfico</button><button class="btn small secondary exp">CSV</button>
       <button class="btn small secondary del" aria-label="Apagar">✕</button></div>`;
-    row.querySelector(".gra").onclick = () => { location.href = "../datalog/?s=" + s.id; };
+    row.querySelector(".gra").onclick = () => App.go("graficos", "s=" + s.id);
     row.querySelector(".exp").onclick = () => exportCsv(s);
     row.querySelector(".del").onclick = () => del(s);
     box.appendChild(row);
