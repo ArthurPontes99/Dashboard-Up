@@ -59,7 +59,8 @@ td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var
 #menuBtn { display: none; }
 /* barra de navegação de baixo (igual às outras páginas do site); fica sempre visível */
 .tabbar { flex: none; background: #101216; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 10; }
-.tabbar-in { max-width: 560px; margin: 0 auto; height: 60px; display: grid; grid-template-columns: repeat(5, 1fr); }
+.tabbar-in { max-width: 560px; margin: 0 auto; height: 60px; display: grid; grid-template-columns: repeat(6, 1fr); }
+html.embed .tabbar { display: none; }  /* dentro do site: a barra é a do site */
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #5d6472;
        font: 600 11px var(--sans); text-decoration: none; }
 .tab svg { width: 24px; height: 24px; }
@@ -136,6 +137,7 @@ td.mm { text-align: right; font-family: var(--mono); font-size: 11px; color: var
 <nav class="tabbar" id="tabbar"><div class="tabbar-in">
   <a class="tab" data-href=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Início</span></a>
   <a class="tab" data-href="telas/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 13h18M9 21h6M12 17v4"/></svg><span>Telas</span></a>
+  <a class="tab" data-href="arrancada/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5"/></svg><span>Arrancada</span></a>
   <a class="tab" data-href="log/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.8" fill="currentColor"/></svg><span>Gravar</span></a>
   <a class="tab on" data-href="datalog/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg><span>Gráficos</span></a>
   <a class="tab" data-href="atualizar/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>Atualizar</span></a>
@@ -589,7 +591,7 @@ function openFile(f) {
   });
 }
 // ---- gravações do datalogger do celular (mesmo site: lê direto do armazenamento do navegador)
-function phoneLogs() {
+function phoneLogs(refresh) {
   if (!window.indexedDB || location.protocol === "file:") return;
   const r = indexedDB.open("dashlog", 1);
   r.onupgradeneeded = () => {  // mesmo formato do datalogger (log/index.html)
@@ -623,6 +625,7 @@ function phoneLogs() {
         });
         box.appendChild(b);
       }
+      if (refresh) return;
       const want = +new URLSearchParams(location.search).get("s");  // vindo do datalogger: abre a gravação pedida
       const hit = [...box.children][list.findIndex(s => s.id === want)];
       if (hit) hit.click();
@@ -630,11 +633,16 @@ function phoneLogs() {
   };
 }
 phoneLogs();
+window.addEventListener("tabshow", () => phoneLogs(true));  // voltou para esta aba: lista as gravações novas
 
-// links da barra de baixo: no site usa caminhos relativos; aberto do computador (ver_log.bat) usa o endereço do site
+// links da barra de baixo: vão para a aba no site (que guarda a conexão); aberto do computador (ver_log.bat) usa o endereço do site
 (function () {
+  let inSite = false;
+  try { inSite = window.parent !== window && parent.App && parent.App.shell; } catch (_) {}
+  if (inSite) document.documentElement.classList.add("embed");
   const base = location.protocol === "file:" ? "https://arthurpontes99.github.io/Dashboard-Up/" : "../";
-  document.querySelectorAll("#tabbar a").forEach(a => (a.href = base + a.dataset.href));
+  const tabOf = { "": "inicio", "telas/": "telas", "arrancada/": "arrancada", "log/": "gravar", "datalog/": "graficos", "atualizar/": "atualizar" };
+  document.querySelectorAll("#tabbar a").forEach(a => (a.href = base + "#" + tabOf[a.dataset.href]));
 })();
 
 $("menuBtn").addEventListener("click", () => $("left").classList.toggle("open"));
