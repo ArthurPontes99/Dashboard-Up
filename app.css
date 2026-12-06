@@ -55,10 +55,11 @@
 .nlw-logo .stripes i { height: calc(var(--u) * 10); }
 .nlw-logo b { position: relative; background: var(--logo-bg, var(--bg)); padding: 0 calc(var(--u) * 18); font-style: italic; font-weight: 900;
               font-size: calc(var(--u) * 72); line-height: calc(var(--u) * 76); letter-spacing: calc(var(--u) * -1); color: var(--logo-ink); }
-/* a caixa do WORKS começa um pouco acima da última faixa (senão sobra uma linha fina dela por cima); o texto fica no mesmo lugar */
-.nlw-logo span { position: relative; background: var(--logo-bg, var(--bg)); margin-top: calc(var(--u) * 36);
-                 padding: calc(var(--u) * 6) calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--u) * 12);
-                 font-weight: 700; font-size: calc(var(--u) * 14); line-height: 1.5; letter-spacing: calc(var(--u) * 10); color: var(--logo-ink); }
+/* WORKS centrado na altura da última faixa (115-125): a caixa vai de 111 (abaixo da vermelha, que acaba em 110)
+   até 131 e cobre a faixa inteira; a linha de 18 tem o meio em 120, o meio da faixa */
+.nlw-logo span { position: relative; background: var(--logo-bg, var(--bg)); margin-top: calc(var(--u) * 35);
+                 padding: 0 calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--u) * 12);
+                 font-weight: 700; font-size: calc(var(--u) * 14); line-height: calc(var(--u) * 18); letter-spacing: calc(var(--u) * 10); color: var(--logo-ink); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html { background: var(--bg); }
