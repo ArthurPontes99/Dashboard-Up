@@ -638,7 +638,7 @@ window.addEventListener("tabshow", () => phoneLogs(true));  // voltou para esta 
 // links da barra de baixo: vão para a aba no site (que guarda a conexão); aberto do computador (ver_log.bat) usa o endereço do site
 (function () {
   let inSite = false;
-  try { inSite = window.parent !== window && parent.App && parent.App.shell; } catch (_) {}
+  try { inSite = window.parent !== window && !!parent.App; } catch (_) {}  // dentro do site (aba Gráficos > Canais)
   if (inSite) document.documentElement.classList.add("embed");
   const base = location.protocol === "file:" ? "https://arthurpontes99.github.io/Dashboard-Up/" : "../";
   const tabOf = { "": "inicio", "telas/": "telas", "arrancada/": "arrancada", "log/": "gravar", "datalog/": "graficos", "atualizar/": "atualizar" };
