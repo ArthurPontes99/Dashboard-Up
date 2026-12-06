@@ -23,7 +23,7 @@
   // aba, nome, ícone, pasta no site
   const TABS = [
     ["inicio", "Início", "home", "inicio/"], ["telas", "Telas", "screens", "telas/"], ["arrancada", "Arrancada", "flag", "arrancada/"],
-    ["gravar", "Gravar", "rec", "log/"], ["graficos", "Gráficos", "chart", "datalog/"], ["atualizar", "Atualizar", "update", "atualizar/"],
+    ["gravar", "Gravar", "rec", "log/"], ["graficos", "Gráficos", "chart", "analise/"], ["atualizar", "Atualizar", "update", "atualizar/"],
   ];
 
   const body = document.body;
