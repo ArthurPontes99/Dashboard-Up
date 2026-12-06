@@ -77,6 +77,7 @@
     svc: "6e7a0001-5d1c-4b8e-9f3a-2c4d0a1b7e01", ctrl: "6e7a0002-5d1c-4b8e-9f3a-2c4d0a1b7e01",
     data: "6e7a0003-5d1c-4b8e-9f3a-2c4d0a1b7e01", info: "6e7a0004-5d1c-4b8e-9f3a-2c4d0a1b7e01",
     log: "6e7a0005-5d1c-4b8e-9f3a-2c4d0a1b7e01", drag: "6e7a0006-5d1c-4b8e-9f3a-2c4d0a1b7e01",
+    file: "6e7a0007-5d1c-4b8e-9f3a-2c4d0a1b7e01",  // arquivos do cartão (4.5)
   };
   const enc = new TextEncoder(), dec = new TextDecoder();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
