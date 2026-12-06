@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0e">
+<meta name="theme-color" content="#0A1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2EBDD" media="(prefers-color-scheme: light)">
 <title>Gravar · Dash Up TSI</title>
-<link rel="stylesheet" href="../app.css?v=12">
+<link rel="stylesheet" href="../app.css?v=14">
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { position: relative; }
   .chip input { position: absolute; opacity: 0; }
   .chip span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
                background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); cursor: pointer; user-select: none; }
-  .chip input:checked + span { background: var(--blue-soft); border-color: rgba(10, 132, 255, .6); color: #cfe5ff; }
+  .chip input:checked + span { background: var(--blue-soft); border-color: var(--accent-line); color: var(--text); }
   .chip input:checked + span::before { content: "✓"; font-size: 12px; }
   .live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .lv { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; }
@@ -38,7 +39,7 @@
     <h2 class="section-title">Dados para gravar <small id="selCount"></small></h2>
     <div class="card"><div class="chips" id="params"></div></div>
     <p class="small muted" style="margin:8px 4px 0">Até 12. Quanto menos dados, mais leituras por segundo.</p>
-    <div class="sticky-action"><button class="btn block danger" id="start"><span style="width:12px;height:12px;border-radius:50%;background:#fff"></span>Conectar e gravar</button></div>
+    <div class="sticky-action"><button class="btn block danger" id="start"><span style="width:12px;height:12px;border-radius:50%;background:var(--cream)"></span>Conectar e gravar</button></div>
   </div>
 
   <div id="running" hidden>
@@ -58,7 +59,7 @@
   <h2 class="section-title">Gravações neste celular</h2>
   <div class="card flush" id="sessions"></div>
 </main>
-<script src="../app.js?v=11"></script>
+<script src="../app.js?v=12"></script>
 <script>
 const { Dash, notice, bleError, PARAMS } = App;
 const $ = id => document.getElementById(id);
