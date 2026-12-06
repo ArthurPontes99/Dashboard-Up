@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0e">
+<meta name="theme-color" content="#0A1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2EBDD" media="(prefers-color-scheme: light)">
 <title>Gráficos · Dash Up TSI</title>
-<link rel="stylesheet" href="../app.css?v=12">
+<link rel="stylesheet" href="../app.css?v=14">
 <style>
   /* Análise dos arquivos do cartão do dash (GPS): circuito com voltas e arrancadas */
   .page.wide { max-width: 1240px; }
@@ -19,7 +20,7 @@
   .st span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .mapcard { padding: 0; overflow: hidden; position: relative; }
   .maptools { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; z-index: 2; pointer-events: none; }
-  .pill { display: inline-flex; background: rgba(20,22,27,.88); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px;
+  .pill { display: inline-flex; background: rgba(19,35,63,.92); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px;
           backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: auto; flex-wrap: wrap; }
   .pill button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 600 13px var(--font); padding: 6px 10px; border-radius: 8px; cursor: pointer; }
   .pill button.on { background: var(--surface-2); color: var(--text); }
@@ -27,13 +28,13 @@
   .mapwrap canvas { display: block; width: 100%; }
   .mapwrap canvas.ov { position: absolute; inset: 0; pointer-events: none; }
   .legend { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted);
-            background: rgba(20,22,27,.88); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; z-index: 2; }
+            background: rgba(19,35,63,.92); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; z-index: 2; }
   .legend .ramp { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #ff453a, #ffd60a 50%, #30d158); }
   .legend b { color: var(--text); font-variant-numeric: tabular-nums; }
   .legend.laps-key { flex-wrap: wrap; }
   .legend.laps-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
   .attrib { position: absolute; right: 8px; bottom: 52px; font-size: 10px; color: rgba(255,255,255,.7); z-index: 2; text-shadow: 0 1px 2px #000; }
-  .mapmsg { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 3; background: var(--blue); color: #fff; font-weight: 650;
+  .mapmsg { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 3; background: var(--blue); color: var(--accent-ink); font-weight: 650;
             font-size: 14px; padding: 8px 14px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); white-space: nowrap; }
   .laps .list-row { padding: 11px 14px; cursor: pointer; }
   .lapsw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
@@ -42,20 +43,20 @@
   .laps .best { color: var(--green); }
   .laps .off { opacity: .45; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; vertical-align: 1px; }
-  .tag.c { background: var(--blue-soft); color: var(--blue); }
+  .tag.c { background: var(--blue-soft); color: var(--link); }
   .tag.a { background: var(--orange-soft); color: var(--orange); }
   .tag.s { background: var(--surface-2); color: var(--muted); }
   .tag.b { background: var(--green-soft); color: var(--green); margin-left: 6px; }
   .chk { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--border-2); display: grid; place-items: center; flex: none; }
   .chk.on { background: var(--blue); border-color: var(--blue); }
-  .chk.on::after { content: ""; width: 10px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px,-1px); }
+  .chk.on::after { content: ""; width: 10px; height: 5px; border: 2px solid var(--accent-ink); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px,-1px); }
   .chart-card { padding: 14px 10px 8px; }
   .chart-card h3 { margin: 0 6px 2px; font-size: 15px; }
   .chart-card .s { margin: 0 6px 6px; color: var(--muted); font-size: 12.5px; }
   .chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .chart svg { display: block; }
   .chart svg text { font: 11px var(--font); fill: var(--faint); }
-  .tip { position: absolute; top: 6px; background: rgba(20,22,27,.95); border: 1px solid var(--border-2); border-radius: 10px; padding: 7px 10px;
+  .tip { position: absolute; top: 6px; background: var(--glass); box-shadow: 0 4px 14px rgba(0,0,0,.18); border: 1px solid var(--border-2); border-radius: 10px; padding: 7px 10px;
          font-size: 12.5px; pointer-events: none; white-space: nowrap; z-index: 2; }
   .tip .r { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
   .tip .r i { width: 8px; height: 8px; border-radius: 2px; }
@@ -69,7 +70,7 @@
   .dhead .grow { flex: 1; min-width: 0; }
   .dhead .t { font-weight: 700; font-size: 16px; }
   .dhead .s { color: var(--muted); font-size: 13px; }
-  .dic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); flex: none; }
+  .dic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--blue-soft); color: var(--link); flex: none; }
   .dic svg { width: 22px; height: 22px; }
   .dfoot { padding: 12px 14px 14px; display: flex; gap: 8px; border-top: 1px solid var(--border); }
   .dfoot.first { border-top: 0; padding-top: 0; }
@@ -77,7 +78,7 @@
   .dcard .list-row { border-top: 1px solid var(--border); padding: 11px 14px; }
   .drow { cursor: pointer; }
   .st-ok { color: var(--green); font-size: 13px; font-weight: 650; white-space: nowrap; }
-  .st-new { color: var(--blue); font-size: 13px; font-weight: 650; white-space: nowrap; }
+  .st-new { color: var(--link); font-size: 13px; font-weight: 650; white-space: nowrap; }
   .st-q { color: var(--muted); font-size: 13px; white-space: nowrap; }
   .dbar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 7px; }
   .dbar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; transition: width .2s; }
@@ -93,7 +94,7 @@
   .res th i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
   .tablewrap { overflow-x: auto; }
   .crumb { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
-  .back { appearance: none; border: 0; background: none; color: var(--blue); font: 600 16px var(--font); padding: 4px 0; margin: 0 0 6px; cursor: pointer; }
+  .back { appearance: none; border: 0; background: none; color: var(--link); font: 600 16px var(--font); padding: 4px 0; margin: 0 0 6px; cursor: pointer; }
   .row-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   /* computador: voltas à esquerda, mapa e gráfico à direita */
   .layout { display: grid; grid-template-columns: 1fr; gap: 0; }
@@ -131,7 +132,7 @@
   </div>
 </main>
 <div class="canais" id="canais" hidden></div>
-<script src="../app.js?v=11"></script>
+<script src="../app.js?v=12"></script>
 <script>
 const { notice, icon } = App;
 const $ = id => document.getElementById(id);
@@ -142,7 +143,8 @@ const fmt = (x, d = 1) => x == null || !isFinite(x) ? "–" : x.toFixed(d).repla
 const fmtLap = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(1).padStart(4, "0")}`.replace(".", ","); };
 const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const fmtDate = d => d ? `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}` : "sem data";
-const LAPC = ["#0a84ff", "#bf5af2", "#64d2ff", "#ff6482", "#5e5ce6", "#ac8e68", "#c7c7cc"];  // cor de cada volta/puxada (identidade)
+// cor de cada volta/puxada (identidade): tons médios, legíveis no mapa escuro e no fundo creme do modo claro
+const LAPC = ["#2F80ED", "#9B51E0", "#0E8F8F", "#E0457B", "#5E5CE6", "#A87B4F", "#7F8896"];
 const lapColor = i => LAPC[i % LAPC.length];
 // velocidade: vermelho (lento) -> amarelo -> verde (rápido)
 const STOPS = [[255, 69, 58], [255, 214, 10], [48, 209, 88]];
@@ -435,7 +437,7 @@ function MapView(card, cfg) {
     T = { X: m => ox + (m[0] - x0) * s, Y: m => oy + (m[1] - y0) * s, s, x0, y0, ox, oy };
     const P = p => { const m = merc(p); return [T.X(m), T.Y(m)]; };
     // fundo
-    g.fillStyle = "#0e1014"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#0A1322"; g.fillRect(0, 0, W, H);
     if (view.sat) {
       const z = Math.max(1, Math.min(19, Math.ceil(Math.log2(s / 256)))), n = 2 ** z, ts = s / n;
       const tx0 = Math.floor((x0 - ox / s) * n), tx1 = Math.floor((x0 + (W - ox) / s) * n);
@@ -455,7 +457,7 @@ function MapView(card, cfg) {
     g.lineCap = g.lineJoin = "round";
     const pxPerM = s / mPerUnit;
     if (cfg.band && cfg.band.length && !view.sat) {  // "asfalto" sob as linhas
-      g.strokeStyle = "#1d2129"; g.lineWidth = Math.max(10, Math.min(22, 12 * pxPerM));
+      g.strokeStyle = "#1F3354"; g.lineWidth = Math.max(10, Math.min(22, 12 * pxPerM));
       g.beginPath(); cfg.band.forEach((p, i) => { const q = P(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke();
     }
     for (const path of paths) {
@@ -494,14 +496,14 @@ function MapView(card, cfg) {
       const y = [q[1] - 9, q[1] + 18].find(y => !boxes.some(b => Math.abs(b.x - q[0]) < (b.w + w) / 2 && Math.abs(b.y - y) < 13));
       if (y == null) continue;
       boxes.push({ x: q[0], y, w });
-      g.fillStyle = "#d7dde4"; g.fillText(mk.t, q[0], y);
+      g.fillStyle = "#F2EBDD"; g.fillText(mk.t, q[0], y);
     }
     // escala
     const bars = [5, 10, 20, 50, 100, 200, 500, 1000, 2000], mLen = bars.find(b => b * pxPerM >= 60) || 2000, px = mLen * pxPerM;
     const sx = W - 18 - px, sy = H - bottom - 12;
-    g.strokeStyle = "#c7ccd4"; g.lineWidth = 1.5; g.lineCap = "butt";
+    g.strokeStyle = "#AEB6C6"; g.lineWidth = 1.5; g.lineCap = "butt";
     g.beginPath(); g.moveTo(sx, sy - 4); g.lineTo(sx, sy); g.lineTo(sx + px, sy); g.lineTo(sx + px, sy - 4); g.stroke();
-    g.fillStyle = "#c7ccd4"; g.fillText(mLen >= 1000 ? mLen / 1000 + " km" : mLen + " m", sx + px / 2, sy - 6);
+    g.fillStyle = "#AEB6C6"; g.fillText(mLen >= 1000 ? mLen / 1000 + " km" : mLen + " m", sx + px / 2, sy - 6);
     drawCursor();
   }
   let pending = false;
@@ -512,7 +514,7 @@ function MapView(card, cfg) {
     const m = merc(view.cursor), x = T.X(m), y = T.Y(m);
     g.fillStyle = "#fff"; g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 6;
     g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke(); g.fill();
-    g.strokeStyle = "#0e1014"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke();
+    g.strokeStyle = "#0A1322"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke();
   }
   base.addEventListener("click", ev => {
     if (!cfg.onTap || !T) return;
@@ -536,7 +538,7 @@ function MapView(card, cfg) {
   new ResizeObserver(() => scheduleDraw()).observe(base);
   return { draw: scheduleDraw, setCursor(p) { view.cursor = p; drawCursor(); }, setTap(fn) { cfg.onTap = fn; base.style.cursor = fn ? "crosshair" : ""; } };
 }
-const mapCard = (h, tools, legend) => `<div class="card mapcard"><div class="maptools">${tools}
+const mapCard = (h, tools, legend) => `<div class="card mapcard theme-dark"><div class="maptools">${tools}
     <div class="pill"><button data-bg="dark">Escuro</button><button data-bg="sat">Satélite</button></div></div>
   <div class="mapwrap" style="height:${h}px"></div>${legend}<div class="attrib" hidden>Imagens © Esri</div></div>`;
 const speedLegend = (lo, hi) => `<div class="legend"><span>Lento</span><b>${Math.round(lo)}</b><div class="ramp"></div><b>${Math.round(hi)}</b><span>km/h · rápido</span></div>`;
@@ -558,9 +560,9 @@ function LineChart(el, o) {
     Y = y => mt + (1 - y / ymax) * (H - mt - mb);
     const ys = niceStep(ymax, 4), xs = niceStep(o.xmax - xmin, Math.max(3, Math.floor(W / 110)));
     let s = `<svg width="${W}" height="${H}">`;
-    for (let y = 0; y <= ymax + 1e-9; y += ys) s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(y)}" y2="${Y(y)}" stroke="#20242c"/><text x="${ml - 6}" y="${Y(y) + 4}" text-anchor="end">${y}</text>`;
+    for (let y = 0; y <= ymax + 1e-9; y += ys) s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(y)}" y2="${Y(y)}" style="stroke:var(--border)"/><text x="${ml - 6}" y="${Y(y) + 4}" text-anchor="end">${y}</text>`;
     for (let x = Math.ceil(xmin / xs) * xs; x <= o.xmax + 1e-9; x += xs) s += `<text x="${X(x)}" y="${H - 6}" text-anchor="middle">${o.xfmt(x)}</text>`;
-    (o.marks || []).forEach(m => { if (m.y < ymax) s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(m.y)}" y2="${Y(m.y)}" stroke="#3a3f4b" stroke-dasharray="3 4"/><text x="${W - mr}" y="${Y(m.y) - 4}" text-anchor="end">${m.t}</text>`; });
+    (o.marks || []).forEach(m => { if (m.y < ymax) s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(m.y)}" y2="${Y(m.y)}" style="stroke:var(--border-2)" stroke-dasharray="3 4"/><text x="${W - mr}" y="${Y(m.y) - 4}" text-anchor="end">${m.t}</text>`; });
     for (const se of o.series) {
       const step = Math.max(1, Math.floor(se.pts.length / (W * 1.5)));
       const d = se.pts.filter((_, i) => i % step === 0 || i === se.pts.length - 1).map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
@@ -579,12 +581,12 @@ function LineChart(el, o) {
   function cursor(x) {
     const g = el.querySelector(".cur"), tip = el.querySelector(".tip");
     if (!g) return;
-    let s = `<line x1="${X(x)}" x2="${X(x)}" y1="${mt}" y2="${H - mb}" stroke="#fff" stroke-opacity=".55" stroke-dasharray="3 3"/>`;
+    let s = `<line x1="${X(x)}" x2="${X(x)}" y1="${mt}" y2="${H - mb}" style="stroke:var(--text)" stroke-opacity=".55" stroke-dasharray="3 3"/>`;
     const rows = [];
     for (const se of o.series) {
       const p = nearest(se.pts, x);
       if (!p) continue;
-      s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${se.c}" stroke="#0e1014" stroke-width="2"/>`;
+      s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${se.c}" style="stroke:var(--surface)" stroke-width="2"/>`;
       rows.push(`<div class="r"><i style="background:${se.c}"></i>${se.name}: <b>${Math.round(p[1])}</b> km/h</div>`);
     }
     g.innerHTML = s;
@@ -1022,7 +1024,7 @@ function setMode(m, query) {
   $("pista").hidden = m !== "pista";
   $("canais").hidden = m !== "canais";
   if (m === "canais") {
-    const src = "../datalog/?v=13" + (query ? "&" + query : "");  // v=: celular não usa a versão velha guardada
+    const src = "../datalog/?v=15" + (query ? "&" + query : "");  // v=: celular não usa a versão velha guardada
     if (!canaisFrame) { canaisFrame = document.createElement("iframe"); canaisFrame.title = "Canais"; $("canais").appendChild(canaisFrame); canaisFrame.src = src; }
     else if (query) canaisFrame.src = src;
   }
