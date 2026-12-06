@@ -136,6 +136,10 @@ button.conn { font: inherit; font-size: 13px; cursor: pointer; }
 body.shell { padding: 0; min-height: calc(100vh + 1px); }
 html.shell-root { scrollbar-width: none; }
 html.shell-root::-webkit-scrollbar { display: none; }
+/* gráficos em tela cheia (botão nos Gráficos > Canais): some o topo e as abas; respeita o entalhe do iPhone */
+html.fs .shell .topbar, html.fs .shell .tabbar { display: none; }
+html.fs .frames { top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom);
+                  left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
 .shell .topbar { position: fixed; left: 0; right: 0; top: 0; }
 .frames { position: fixed; left: 0; right: 0; top: calc(52px + env(safe-area-inset-top) + 1px);
           bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 1px); }
