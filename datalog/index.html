@@ -88,6 +88,14 @@ html.embed .tabbar { display: none; }  /* dentro do site: a barra é a do site *
   .ch select { font-size: 13px; padding: 3px; }
   input[type=checkbox] { width: 18px; height: 18px; }
 }
+/* tela cheia: só os gráficos e uma barra fina com zoom e o botão de sair */
+.fsb { display: inline-flex; align-items: center; gap: 6px; }
+.fsb svg { width: 16px; height: 16px; }
+#fsExit { display: none; background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+html.fs #fsExit { display: inline-flex; }
+html.fs #fsBtn, html.fs #summary, html.fs #touchHint, html.fs #menuBtn, html.fs header .title, html.fs #left, html.fs .tabbar { display: none !important; }
+html.fs header { padding-block: 4px; }
+html.fs .zoom { display: inline-block; min-width: 34px; font-weight: 700; }
 /* celular deitado: pouca altura, o espaço fica para os gráficos */
 @media (max-height: 520px) {
   #summary, #touchHint { display: none !important; }
@@ -105,6 +113,8 @@ html.embed .tabbar { display: none; }  /* dentro do site: a barra é a do site *
     <button id="zout" class="zoom" type="button" aria-label="Menos zoom">−</button>
     <button id="zin" class="zoom" type="button" aria-label="Mais zoom">+</button>
     <button id="fit" type="button" title="Mostrar o log inteiro (Home)">Ver tudo</button>
+    <button id="fsBtn" class="fsb" type="button" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="fsExit" class="fsb" type="button" title="Voltar à visualização normal (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>Sair</button>
   </div>
   <div id="touchHint">Deslize para o lado: cursor · para cima/baixo: rolar · dois dedos: zoom · barra de baixo: trecho</div>
 </header>
@@ -737,6 +747,30 @@ window.addEventListener("tabshow", () => phoneLogs(true));  // voltou para esta 
   const tabOf = { "": "inicio", "telas/": "telas", "arrancada/": "arrancada", "log/": "gravar", "datalog/": "graficos", "atualizar/": "atualizar" };
   document.querySelectorAll("#tabbar a").forEach(a => (a.href = base + "#" + tabOf[a.dataset.href]));
 })();
+
+// ---- tela cheia: esconde o topo e as abas do site (as páginas de fora recebem a classe "fs");
+// onde o navegador deixa (computador, Android) também usa a tela cheia de verdade. No iPhone não existe: fica só a do site.
+const outer = (() => { const a = []; let w = window; try { while (w.parent && w.parent !== w) { w = w.parent; w.document; a.push(w); } } catch (_) {} return a; })();
+const topDoc = (outer[outer.length - 1] || window).document;
+let fsOn = false, fsNative = false;
+function setFull(on) {
+  fsOn = on;
+  for (const w of [window, ...outer]) try { w.document.documentElement.classList.toggle("fs", on); } catch (_) {}
+  try {
+    const el = topDoc.documentElement;
+    if (on && el.requestFullscreen && !topDoc.fullscreenElement) el.requestFullscreen().catch(() => {});
+    else if (!on && topDoc.fullscreenElement) topDoc.exitFullscreen().catch(() => {});
+  } catch (_) {}
+  setTimeout(draw, 60); setTimeout(draw, 400);
+}
+topDoc.addEventListener("fullscreenchange", () => {  // saiu pelo navegador (Esc, voltar): volta ao normal também
+  if (topDoc.fullscreenElement) fsNative = true;
+  else if (fsNative) { fsNative = false; if (fsOn) setFull(false); }
+});
+$("fsBtn").addEventListener("click", () => setFull(true));
+$("fsExit").addEventListener("click", () => setFull(false));
+window.addEventListener("keydown", e => { if (e.key === "Escape" && fsOn) setFull(false); });
+window.addEventListener("pagehide", () => fsOn && setFull(false));  // nunca deixa o site preso sem as abas
 
 $("menuBtn").addEventListener("click", () => $("left").classList.toggle("open"));
 $("dir").addEventListener("change", e => showFiles([...e.target.files]));
