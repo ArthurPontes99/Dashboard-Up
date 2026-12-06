@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0e">
+<meta name="theme-color" content="#0A1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2EBDD" media="(prefers-color-scheme: light)">
 <title>Atualizar · Dash Up TSI</title>
-<link rel="stylesheet" href="../app.css?v=12">
+<link rel="stylesheet" href="../app.css?v=14">
 <style>
   /* seletor de versão compacto: o campo + os detalhes só da versão escolhida */
   .picker { position: relative; }
@@ -16,9 +17,9 @@
   .vnotes { margin: 10px 0 0; padding-left: 18px; font-size: 14px; }
   .vnotes li + li { margin-top: 3px; }
   .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
-  .tag.new { background: var(--blue); color: #fff; }
-  .tag.inst { background: var(--green-soft); color: var(--green); border: 1px solid rgba(48, 209, 88, .35); }
-  .tag.old { background: var(--orange-soft); color: var(--orange); border: 1px solid rgba(255, 159, 10, .35); }
+  .tag.new { background: var(--blue); color: var(--accent-ink); }
+  .tag.inst { background: var(--green-soft); color: var(--green); border: 1px solid rgba(63, 191, 106, .35); }
+  .tag.old { background: var(--orange-soft); color: var(--orange); border: 1px solid rgba(242, 179, 61, .4); }
 </style>
 </head>
 <body data-page="atualizar" data-base="../" data-ble="1">
@@ -54,7 +55,7 @@
     <div class="list-row"><div class="grow"><div class="t">Voltar de versão</div><div class="s">Funciona igual. As funções das versões mais novas deixam de existir até você instalar uma delas de novo.</div></div></div>
   </div>
 </main>
-<script src="../app.js?v=11"></script>
+<script src="../app.js?v=12"></script>
 <script>
 const { Dash, notice, bleError } = App;
 const $ = id => document.getElementById(id);
