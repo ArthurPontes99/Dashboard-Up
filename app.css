@@ -132,7 +132,10 @@ input[type=number] { width: 100%; background: var(--surface-2); color: var(--tex
 
 /* ---------- casca: topo e abas fixos; cada aba numa moldura entre eles (todas ficam abertas) */
 button.conn { font: inherit; font-size: 13px; cursor: pointer; }
-body.shell { padding: 0; overflow: hidden; }
+/* a casca "rola" 1 px: assim puxar para baixo estica a página e o Bluefy mostra o painel dele */
+body.shell { padding: 0; min-height: calc(100vh + 1px); }
+html.shell-root { scrollbar-width: none; }
+html.shell-root::-webkit-scrollbar { display: none; }
 .shell .topbar { position: fixed; left: 0; right: 0; top: 0; }
 .frames { position: fixed; left: 0; right: 0; top: calc(52px + env(safe-area-inset-top) + 1px);
           bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 1px); }
