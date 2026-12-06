@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0e">
+<meta name="theme-color" content="#0A1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2EBDD" media="(prefers-color-scheme: light)">
 <title>Dash Up TSI</title>
-<link rel="stylesheet" href="app.css?v=12">
+<link rel="stylesheet" href="app.css?v=14">
 </head>
 <!-- Casca do site: conecta ao dash uma vez e mostra as abas dentro dela (a conexão vale para todas) -->
 <body class="shell" data-shell="1" data-base="" data-ble="1">
@@ -13,9 +14,10 @@
 
 <section class="connect-screen" id="connect" hidden>
   <div class="connect-in">
-    <div class="connect-brand"><span class="brand-mark big" data-ic="gauge"></span><h1>Dash Up TSI</h1>
+    <div class="connect-brand">
+      <div class="nlw-logo" role="img" aria-label="No Lift Works"><div class="stripes"><i></i><i></i><i></i></div><b>NO LIFT</b><span>WORKS</span></div>
+      <h1>Dash Up TSI</h1>
       <p>Painel, datalogger e controle do VW Up! TSI</p></div>
-    <div class="rpmbar" id="rpmbar" aria-hidden="true"></div>
 
     <div class="card connect-card">
       <div class="connect-ic" data-ic="bt"></div>
@@ -33,7 +35,7 @@
   </div>
 </section>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script>
 const { Dash, notice, bleError, TABS, icon } = App;
 const $ = id => document.getElementById(id);
@@ -116,14 +118,6 @@ $("appConnChip").onclick = () => {
   if (Dash.connected) { if (confirm("Desconectar do dash?")) Dash.disconnect(); }
   else showConnect(true);
 };
-
-// barra de rotação decorativa (mesmas cores do dash)
-const bar = $("rpmbar");
-for (let i = 0; i < 28; i++) {
-  const t = i / 27, h = 6 + 20 * Math.pow(t, 1.8);
-  const c = t > 0.85 ? "var(--red)" : `color-mix(in srgb, var(--bar-b) ${Math.round(t / 0.85 * 100)}%, var(--bar-a))`;
-  bar.insertAdjacentHTML("beforeend", `<i style="height:${h}px;background:${c};opacity:${t < 0.62 ? 1 : 0.28}"></i>`);
-}
 
 $("cbtn").disabled = !Dash.supported();
 show();
