@@ -58,10 +58,28 @@
          font-size: 12.5px; pointer-events: none; white-space: nowrap; z-index: 2; }
   .tip .r { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
   .tip .r i { width: 8px; height: 8px; border-radius: 2px; }
-  .drop { border: 1.5px dashed var(--border-2); border-radius: var(--radius); padding: 26px 18px; text-align: center; background: var(--surface); }
+  .drop { display: flex; align-items: center; gap: 12px; }
   .drop.over { border-color: var(--blue); background: var(--blue-soft); }
-  .drop .ic { width: 52px; height: 52px; border-radius: 15px; margin: 0 auto 10px; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); }
-  .drop .ic svg { width: 26px; height: 26px; transform: rotate(180deg); }
+  .obtn { appearance: none; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: 600 14px var(--font);
+          border-radius: 10px; padding: 10px 14px; cursor: pointer; flex: none; }
+  /* arquivos direto do dash (Bluetooth) */
+  .dcard { padding: 0; overflow: hidden; }
+  .dhead { display: flex; align-items: center; gap: 12px; padding: 14px; }
+  .dhead .grow { flex: 1; min-width: 0; }
+  .dhead .t { font-weight: 700; font-size: 16px; }
+  .dhead .s { color: var(--muted); font-size: 13px; }
+  .dic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); flex: none; }
+  .dic svg { width: 22px; height: 22px; }
+  .dfoot { padding: 12px 14px 14px; display: flex; gap: 8px; border-top: 1px solid var(--border); }
+  .dfoot.first { border-top: 0; padding-top: 0; }
+  .dfoot .btn { flex: 1; }
+  .dcard .list-row { border-top: 1px solid var(--border); padding: 11px 14px; }
+  .drow { cursor: pointer; }
+  .st-ok { color: var(--green); font-size: 13px; font-weight: 650; white-space: nowrap; }
+  .st-new { color: var(--blue); font-size: 13px; font-weight: 650; white-space: nowrap; }
+  .st-q { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .dbar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 7px; }
+  .dbar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; transition: width .2s; }
   .files .list-row { cursor: pointer; }
   .xbtn { appearance: none; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 9px; width: 34px; height: 32px; cursor: pointer; flex: none; }
   .res { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -93,11 +111,14 @@
   <div id="pista">
     <section id="home">
       <h1 class="page-title">Análise</h1>
-      <p class="page-sub">Abra os arquivos da pasta <b>logs</b> do cartão do dash: circuito_…, arrancada_… e arrancadas.csv.</p>
-      <div class="drop" id="drop"><div class="ic" data-ic="update"></div>
-        <div style="font-weight:700;font-size:17px">Abrir arquivos do cartão</div>
-        <div class="muted small" style="margin:4px 0 14px">Pode escolher vários de uma vez. No computador, dá para arrastar para cá.</div>
-        <label class="btn" style="display:inline-flex;cursor:pointer">Escolher arquivos<input type="file" id="file" accept=".csv,text/csv,text/plain" multiple hidden></label></div>
+      <p class="page-sub">Busque os arquivos direto do dash pelo Bluetooth, ou abra do cartão.</p>
+      <div class="card dcard" id="dashc"></div>
+      <div id="dmsg" hidden style="margin-top:12px"></div>
+      <h2 class="section-title">Ou abra do cartão</h2>
+      <div class="card drop" id="drop">
+        <div class="grow" style="flex:1;min-width:0"><div style="font-weight:650">Escolher arquivos</div>
+          <div class="muted small">Pasta <b>logs</b> do cartão: circuito_…, arrancada_… e arrancadas.csv (no computador, arraste para cá)</div></div>
+        <label class="obtn">Abrir<input type="file" id="file" accept=".csv,text/csv,text/plain" multiple hidden></label></div>
       <div id="msg" hidden style="margin-top:12px"></div>
       <h2 class="section-title">Abertos <small>ficam salvos neste aparelho</small></h2>
       <div class="card flush files" id="files"></div>
@@ -109,7 +130,7 @@
   </div>
 </main>
 <div class="canais" id="canais" hidden></div>
-<script src="../app.js?v=10"></script>
+<script src="../app.js?v=11"></script>
 <script>
 const { notice, icon } = App;
 const $ = id => document.getElementById(id);
@@ -378,6 +399,7 @@ function renderHome() {
   }
   const bad = FILES.filter(f => f.err);
   if (bad.length) box.insertAdjacentHTML("beforeend", bad.map(f => `<div class="list-row"><div class="grow"><div class="t">${f.name}</div><div class="s">Não consegui ler: ${f.err}</div></div></div>`).join(""));
+  renderDash();  // a lista do dash mostra o que já está aberto
 }
 
 // ---------------------------------------------------------------- mapa (canvas): fundo, trajetos coloridos, cursor
@@ -755,6 +777,242 @@ function exportLaps(s, laps, best) {
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
 }
+
+// ---------------------------------------------------------------- arquivos direto do dash (Bluetooth, 4.5)
+// O dash lista a pasta logs ("FLS?") e manda cada arquivo em blocos ("FGET início bytes nome"): cada pacote
+// traz a posição no arquivo, então o site sabe o que faltou e pede de novo (e continua se a conexão cair).
+const Dash = App.Dash;
+const BLOCK = 16384;
+const fmtSize = b => b >= 1e6 ? fmt(b / 1e6, 1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " kB";
+const fmtEta = s => s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
+const kindOf = n => /^circuito_/i.test(n) ? "c" : /^arrancadas\.csv$/i.test(n) ? "s" : /^arrancada_/i.test(n) ? "a" : null;
+const DL = { list: null, rec: false, err: "", busy: null, cancel: false, rate: 0 };
+const partial = new Map();   // nome|bytes -> { buf, mask }: o que já chegou de um arquivo
+const fileId = f => f.name + "|" + f.size;
+const isOpened = f => FILES.some(x => x.id === fileId(f));
+// arquivos que não abrem (gravados sem sinal de GPS, formato antigo): lembrados para não baixar de novo
+const SKIP_KEY = "dash.gps.ignorados";
+const skipped = (() => { try { return JSON.parse(localStorage.getItem(SKIP_KEY)) || {}; } catch (_) { return {}; } })();
+const isNewFile = f => !isOpened(f) && !skipped[fileId(f)];
+function dmsg(kind, html) { notice($("dmsg"), kind, html); }
+function renderDash() {
+  const c = $("dashc");
+  if (!c) return;
+  const head = (t, s, extra = "") => `<div class="dhead"><div class="dic">${icon("bt")}</div><div class="grow"><div class="t">${t}</div><div class="s">${s}</div>${extra}</div></div>`;
+  if (!Dash.supported()) { c.innerHTML = head("Arquivos do dash", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app Bluefy."); return; }
+  if (!Dash.connected) {
+    c.innerHTML = head("Arquivos do dash", "Sem tirar o cartão: o dash envia pelo Bluetooth") + `<div class="dfoot first"><button class="btn" id="dconn">Conectar ao dash</button></div>`;
+    $("dconn").onclick = async () => {
+      dmsg("", "");
+      try { await Dash.connect(); } catch (e) { const w = App.bleError(e); if (w) dmsg("err", "Não consegui conectar: " + w); }
+    };
+    return;
+  }
+  if (Dash.info.files !== "1") {
+    c.innerHTML = head("Arquivos do dash", `O dash está na versão ${Dash.info.versao || "?"}. Para buscar os arquivos pelo Bluetooth, ele precisa da 4.5 ou mais nova.`) +
+      `<div class="dfoot first"><button class="btn" id="dupd">Atualizar o dash</button></div>`;
+    $("dupd").onclick = () => { if (App.go) App.go("atualizar"); else location.href = "../atualizar/"; };
+    return;
+  }
+  const b = DL.busy;
+  if (!DL.list) {
+    c.innerHTML = DL.err ? head("No cartão do dash", DL.err) + `<div class="dfoot first"><button class="btn" id="dlist">Tentar de novo</button></div>`
+      : head("No cartão do dash", "Lendo a lista de arquivos…");
+    if (DL.err) $("dlist").onclick = listDash;
+    return;
+  }
+  const L = DL.list, news = L.filter(isNewFile), newBytes = news.reduce((a, f) => a + f.size, 0);
+  let top;
+  if (b) {
+    const done = b.doneBytes + (b.cur ? b.curGot : 0), left = b.totalBytes - done, pct = b.totalBytes ? done / b.totalBytes * 100 : 0;
+    const rate = b.rate ? ` · ${Math.round(b.rate / 1e3)} kB/s · falta ~${fmtEta(left / b.rate)}` : "";
+    top = head(`Baixando ${Math.min(b.i + 1, b.queue.length)} de ${b.queue.length}`, `${fmtSize(done)} de ${fmtSize(b.totalBytes)}${rate}`, `<div class="dbar"><i style="width:${pct.toFixed(1)}%"></i></div>`);
+  } else {
+    const eta = newBytes / (DL.rate || 25e3);
+    const sub = !L.length ? "Nenhum arquivo no cartão ainda." :
+      `${L.length} arquivo${L.length > 1 ? "s" : ""}` + (news.length ? ` · ${news.length} novo${news.length > 1 ? "s" : ""} (${fmtSize(newBytes)}, cerca de ${fmtEta(eta)})` : " · tudo já está aberto aqui");
+    top = head("No cartão do dash", sub, DL.rec ? '<div class="s" style="color:var(--orange);margin-top:3px">O dash está gravando: o arquivo da gravação aparece aqui quando ela terminar.</div>' : "");
+  }
+  const rows = L.map((f, i) => {
+    const k = kindOf(f.name), d = dateFromName(f.name);
+    const title = (k ? KIND[k] + " " : "") + (k === "s" ? "arrancadas.csv" : d ? fmtDate(d) : f.name);
+    const older = k === "s" && !isOpened(f) && FILES.some(x => x.name === f.name) ? " · mudou desde a última vez" : "";
+    let st;
+    if (b && b.queue.includes(f)) st = f === b.cur ? `<span class="st-new">${Math.floor(b.curGot / f.size * 100)}%</span>` : f.got ? '<span class="st-ok">✓</span>' : '<span class="st-q">na fila</span>';
+    else st = isOpened(f) ? '<span class="st-ok">✓ Aberto</span>' : skipped[fileId(f)] ? '<span class="st-q">não abre</span>' : '<span class="st-new">Baixar</span>';
+    const why = !isOpened(f) && skipped[fileId(f)] ? " · " + skipped[fileId(f)] : "";
+    return `<div class="list-row drow" data-i="${i}"><div class="grow"><div class="t">${title}</div><div class="s">${fmtSize(f.size)}${older}${why}</div></div>${st}</div>`;
+  }).join("");
+  const foot = b ? `<div class="dfoot"><button class="btn secondary" id="dstop">Cancelar</button></div>`
+    : `<div class="dfoot">${news.length ? `<button class="btn" id="dall">${news.length > 1 ? `Baixar os ${news.length} novos` : "Baixar o novo"}</button>` : ""}<button class="obtn" id="dlist">Atualizar lista</button></div>`;
+  c.innerHTML = top + rows + foot;
+  if (b) $("dstop").onclick = () => { DL.cancel = true; };
+  else {
+    $("dlist").onclick = listDash;
+    if ($("dall")) $("dall").onclick = () => downloadDash(news);
+    c.querySelectorAll(".drow").forEach(r => r.onclick = () => {
+      const f = L[+r.dataset.i];
+      if (!isOpened(f)) return downloadDash([f]);
+      const s = SESSIONS.find(s => s.files.some(x => x.id === fileId(f)));
+      if (s) openSession(s);
+    });
+  }
+}
+
+async function listDash() {
+  if (DL.busy || !Dash.connected || Dash.info.files !== "1") { renderDash(); return; }
+  DL.list = null; DL.err = "";
+  renderDash();
+  const list = [];
+  let rec = false;
+  try {
+    const got = Dash.waitMsg(m => {
+      if (m.startsWith("FLS END")) { rec = m.split(" ")[3] === "1"; return true; }
+      if (m.startsWith("FLS ")) for (const e of m.slice(4).split(";")) { const j = e.lastIndexOf(","); if (j > 0) list.push({ name: e.slice(0, j), size: +e.slice(j + 1) }); }
+      return false;
+    }, 15000, "o dash não mandou a lista de arquivos");
+    await Dash.send("FLS?");
+    await got;
+  } catch (e) {
+    DL.err = /cartão/.test(e.message) ? "Não achei o cartão no dash." : "Não consegui ler a lista: " + e.message;
+    renderDash();
+    return;
+  }
+  const when = f => { const d = dateFromName(f.name); return d ? +d : 9e15; };  // arrancadas.csv no topo, depois do mais novo ao mais velho
+  DL.list = list.sort((a, b) => when(b) - when(a));
+  DL.rec = rec;
+  renderDash();
+}
+
+// Um arquivo inteiro, bloco a bloco. Se a conexão cair, espera voltar (até 40 s) e continua de onde parou.
+async function fetchDashFile(f, b) {
+  const key = fileId(f);
+  let st = partial.get(key);
+  if (!st) partial.set(key, st = { buf: new Uint8Array(f.size), mask: new Uint8Array(f.size) });
+  const { buf, mask } = st;
+  const count = () => { let n = 0; for (let i = 0; i < mask.length; i++) n += mask[i]; return n; };
+  b.curGot = count();
+  let lastPkt = 0, blk = null, ch = null, chFor = null, ctrl = null, lastDraw = 0;
+  const cdec = new TextDecoder();
+  const onPkt = ev => {
+    const v = ev.target.value, n = v.byteLength - 4;
+    if (n <= 0) return;
+    const pos = v.getUint32(0, true);
+    if (pos + n > f.size) return;
+    const fresh = n - mask.subarray(pos, pos + n).reduce((a, x) => a + x, 0);
+    buf.set(new Uint8Array(v.buffer, v.byteOffset + 4, n), pos);
+    mask.fill(1, pos, pos + n);
+    b.curGot += fresh;
+    b.recv += fresh;
+    lastPkt = performance.now();
+    const el = (lastPkt - b.t0) / 1000;
+    if (el > 1) b.rate = b.recv / el;
+    if (lastPkt - lastDraw > 250) { lastDraw = lastPkt; renderDash(); }
+  };
+  const onCtrl = ev => {
+    const m = cdec.decode(ev.target.value);
+    if (!blk) return;
+    if (m.startsWith("FBLK ")) blk.done = true;
+    else if (m.startsWith("ERR ")) blk.err = m.slice(4);
+  };
+  const detach = () => {
+    try { ch && ch.removeEventListener("characteristicvaluechanged", onPkt); } catch (_) {}
+    try { ctrl && ctrl.removeEventListener("characteristicvaluechanged", onCtrl); } catch (_) {}
+    ch = ctrl = null;
+  };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    let pos = mask.indexOf(0), stall = 0;
+    while (pos >= 0) {
+      if (DL.cancel) throw new Error("cancelado");
+      if (!Dash.connected) {  // caiu: a casca reconecta sozinha; espera um pouco
+        renderDash();
+        for (let t = 0; t < 400 && !Dash.connected && !DL.cancel; t++) await sleep(100);
+        if (!Dash.connected) throw new Error("a conexão com o dash caiu");
+      }
+      if (chFor !== Dash.ctrl) {  // conexão nova: assina de novo
+        detach();
+        chFor = Dash.ctrl;
+        ctrl = Dash.ctrl;
+        ctrl.addEventListener("characteristicvaluechanged", onCtrl);
+        ch = await Dash.char("file");
+        ch.addEventListener("characteristicvaluechanged", onPkt);
+        await ch.startNotifications();
+      }
+      const len = Math.min(BLOCK, f.size - pos);
+      blk = { done: false, err: null };
+      lastPkt = performance.now();
+      try { await Dash.send(`FGET ${pos} ${len} ${f.name}`); } catch (_) { await sleep(500); continue; }
+      // espera o fim do bloco, um erro, ou 2,5 s sem pacote
+      while (!blk.done && !blk.err && Dash.connected && !DL.cancel && performance.now() - lastPkt < 2500) await sleep(50);
+      if (blk.err) throw new Error(blk.err);
+      if (blk.done) await sleep(30);  // últimos pacotes já na fila
+      const next = mask.indexOf(0, pos) >= 0 ? mask.indexOf(0, pos) : mask.indexOf(0);
+      if (next === pos && Dash.connected) { if (++stall > 4) throw new Error("o dash parou de mandar o arquivo"); } else stall = 0;
+      pos = next;
+    }
+  } finally {
+    detach();
+    if (DL.cancel || !Dash.connected) try { await Dash.send("FSTOP"); } catch (_) {}
+  }
+  partial.delete(key);
+  return new TextDecoder().decode(buf);
+}
+
+async function saveDashFile(f, text) {
+  const rec = { id: fileId(f), name: f.name, text, added: Date.now() };
+  const old = FILES.filter(x => x.name === f.name && x.id !== rec.id);  // versão antiga (ex.: arrancadas.csv cresceu)
+  if (db) {
+    for (const o of old) await req(store("readwrite").delete(o.id));
+    await req(store("readwrite").put(rec));
+  } else FILES = FILES.filter(x => x.name !== f.name).concat(rec);
+}
+
+async function downloadDash(queue) {
+  if (DL.busy || !queue.length) return;
+  dmsg("", "");
+  DL.cancel = false;
+  queue.forEach(f => { f.got = false; });
+  const b = DL.busy = { queue, i: 0, cur: null, curGot: 0, doneBytes: 0, totalBytes: queue.reduce((a, f) => a + f.size, 0),
+                        recv: 0, rate: 0, t0: performance.now() };
+  let ok = 0, bad = 0;
+  try {
+    for (const f of queue) {
+      if (DL.cancel) break;
+      b.cur = f;
+      renderDash();
+      const text = await fetchDashFile(f, b);
+      let readable = true;
+      try { parseFile(f.name, text); } catch (e) {  // sem GPS ou formato antigo: não guarda, só lembra
+        readable = false;
+        skipped[fileId(f)] = /GPS/.test(e.message) && /sinal/.test(e.message) ? "sem sinal de GPS" : "não é do formato da análise";
+        try { localStorage.setItem(SKIP_KEY, JSON.stringify(skipped)); } catch (_) {}
+        bad++;
+      }
+      if (readable) { await saveDashFile(f, text); ok++; }
+      f.got = true;
+      b.doneBytes += f.size;
+      b.cur = null;
+      b.i++;
+    }
+    const badTxt = bad ? ` ${bad} não ${bad > 1 ? "abrem" : "abre"} na análise (gravado${bad > 1 ? "s" : ""} sem sinal de GPS ou formato antigo) e ${bad > 1 ? "ficaram" : "ficou"} de fora.` : "";
+    if (DL.cancel) dmsg("warn", `Cancelado. ${ok ? ok + " arquivo(s) baixado(s)." : ""} O que já chegou fica guardado: tocando de novo, continua de onde parou.`);
+    else dmsg(bad && !ok ? "warn" : "ok", (ok > 1 ? `${ok} arquivos baixados.` : ok ? "Arquivo baixado." : "Nenhum arquivo novo para abrir.") + badTxt);
+  } catch (e) {
+    const m = e.message === "cancelado" ? "Cancelado. Tocando de novo, continua de onde parou."
+      : e.message === "gravando" ? "O dash está gravando agora. Termine a gravação (modo circuito ou a puxada da arrancada) e tente de novo."
+      : `Parei no ${b.i + 1}º arquivo: ${e.message}. Tocando de novo, continua de onde parou.`;
+    dmsg(e.message === "cancelado" ? "warn" : "err", m);
+  }
+  if (b.rate) DL.rate = b.rate;
+  DL.busy = null;
+  DL.cancel = false;
+  await loadAll();  // mostra os arquivos novos em "Abertos" (e marca ✓ Aberto na lista)
+}
+
+Dash.whenConnected(() => { if (!DL.busy) listDash(); });
+Dash.onDisconnect = () => { if (!DL.busy) { DL.list = null; DL.err = ""; } renderDash(); };
+renderDash();
 
 // ---------------------------------------------------------------- Pista / Canais
 let canaisFrame = null;
