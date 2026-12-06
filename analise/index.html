@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0e">
+<title>Gráficos · Dash Up TSI</title>
+<link rel="stylesheet" href="../app.css?v=10">
+<style>
+  /* Análise dos arquivos do cartão do dash (GPS): circuito com voltas e arrancadas */
+  .page.wide { max-width: 1240px; }
+  .modesw { margin: 0 0 16px; max-width: 520px; }
+  .canais { position: fixed; left: 0; right: 0; top: 66px; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
+  .canais iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+  .stats4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 12px; }
+  .st { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; min-width: 0; }
+  .st b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+  .st span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .mapcard { padding: 0; overflow: hidden; position: relative; }
+  .maptools { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; z-index: 2; pointer-events: none; }
+  .pill { display: inline-flex; background: rgba(20,22,27,.88); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px;
+          backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: auto; flex-wrap: wrap; }
+  .pill button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 600 13px var(--font); padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .pill button.on { background: var(--surface-2); color: var(--text); }
+  .mapwrap { position: relative; }
+  .mapwrap canvas { display: block; width: 100%; }
+  .mapwrap canvas.ov { position: absolute; inset: 0; pointer-events: none; }
+  .legend { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted);
+            background: rgba(20,22,27,.88); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; z-index: 2; }
+  .legend .ramp { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #ff453a, #ffd60a 50%, #30d158); }
+  .legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .legend.laps-key { flex-wrap: wrap; }
+  .legend.laps-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .attrib { position: absolute; right: 8px; bottom: 52px; font-size: 10px; color: rgba(255,255,255,.7); z-index: 2; text-shadow: 0 1px 2px #000; }
+  .mapmsg { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 3; background: var(--blue); color: #fff; font-weight: 650;
+            font-size: 14px; padding: 8px 14px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); white-space: nowrap; }
+  .laps .list-row { padding: 11px 14px; cursor: pointer; }
+  .lapsw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .laps .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .laps .d { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); min-width: 60px; text-align: right; }
+  .laps .best { color: var(--green); }
+  .laps .off { opacity: .45; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; vertical-align: 1px; }
+  .tag.c { background: var(--blue-soft); color: var(--blue); }
+  .tag.a { background: var(--orange-soft); color: var(--orange); }
+  .tag.s { background: var(--surface-2); color: var(--muted); }
+  .tag.b { background: var(--green-soft); color: var(--green); margin-left: 6px; }
+  .chk { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--border-2); display: grid; place-items: center; flex: none; }
+  .chk.on { background: var(--blue); border-color: var(--blue); }
+  .chk.on::after { content: ""; width: 10px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px,-1px); }
+  .chart-card { padding: 14px 10px 8px; }
+  .chart-card h3 { margin: 0 6px 2px; font-size: 15px; }
+  .chart-card .s { margin: 0 6px 6px; color: var(--muted); font-size: 12.5px; }
+  .chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .chart svg { display: block; }
+  .chart svg text { font: 11px var(--font); fill: var(--faint); }
+  .tip { position: absolute; top: 6px; background: rgba(20,22,27,.95); border: 1px solid var(--border-2); border-radius: 10px; padding: 7px 10px;
+         font-size: 12.5px; pointer-events: none; white-space: nowrap; z-index: 2; }
+  .tip .r { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .tip .r i { width: 8px; height: 8px; border-radius: 2px; }
+  .drop { border: 1.5px dashed var(--border-2); border-radius: var(--radius); padding: 26px 18px; text-align: center; background: var(--surface); }
+  .drop.over { border-color: var(--blue); background: var(--blue-soft); }
+  .drop .ic { width: 52px; height: 52px; border-radius: 15px; margin: 0 auto 10px; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); }
+  .drop .ic svg { width: 26px; height: 26px; transform: rotate(180deg); }
+  .files .list-row { cursor: pointer; }
+  .xbtn { appearance: none; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 9px; width: 34px; height: 32px; cursor: pointer; flex: none; }
+  .res { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .res th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; text-align: right; padding: 10px 12px 8px; white-space: nowrap; }
+  .res th:first-child, .res td:first-child { text-align: left; }
+  .res td { padding: 10px 12px; border-top: 1px solid var(--border); text-align: right; font-size: 15px; white-space: nowrap; }
+  .res td small { display: block; font-size: 11px; color: var(--muted); }
+  .res td.bst { color: var(--green); font-weight: 750; }
+  .res td.na { color: var(--faint); }
+  .res th i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+  .tablewrap { overflow-x: auto; }
+  .crumb { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
+  .back { appearance: none; border: 0; background: none; color: var(--blue); font: 600 16px var(--font); padding: 4px 0; margin: 0 0 6px; cursor: pointer; }
+  .row-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  /* computador: voltas à esquerda, mapa e gráfico à direita */
+  .layout { display: grid; grid-template-columns: 1fr; gap: 0; }
+  .layout > * { min-width: 0; }
+  @media (min-width: 980px) {
+    .layout { grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+    .layout .side { grid-column: 1; grid-row: 1 / span 3; }
+    .layout .main { grid-column: 2; }
+    .layout .side .section-title:first-child { margin-top: 0; }
+  }
+</style>
+</head>
+<body data-page="graficos" data-base="../">
+<main class="page" id="page">
+  <div class="seg modesw" id="modeSw"><button data-m="pista" class="on">Pista (GPS)</button><button data-m="canais">Canais</button></div>
+  <div id="pista">
+    <section id="home">
+      <h1 class="page-title">Análise</h1>
+      <p class="page-sub">Abra os arquivos da pasta <b>logs</b> do cartão do dash: circuito_…, arrancada_… e arrancadas.csv.</p>
+      <div class="drop" id="drop"><div class="ic" data-ic="update"></div>
+        <div style="font-weight:700;font-size:17px">Abrir arquivos do cartão</div>
+        <div class="muted small" style="margin:4px 0 14px">Pode escolher vários de uma vez. No computador, dá para arrastar para cá.</div>
+        <label class="btn" style="display:inline-flex;cursor:pointer">Escolher arquivos<input type="file" id="file" accept=".csv,text/csv,text/plain" multiple hidden></label></div>
+      <div id="msg" hidden style="margin-top:12px"></div>
+      <h2 class="section-title">Abertos <small>ficam salvos neste aparelho</small></h2>
+      <div class="card flush files" id="files"></div>
+      <h2 class="section-title">Voltas no circuito</h2>
+      <div class="card"><div class="muted small">O dash não marca as voltas: na primeira vez, toque no mapa onde fica a <b style="color:var(--text)">linha de chegada</b>.
+        O site guarda o ponto e corta as voltas sozinho nas próximas vezes nessa pista.</div></div>
+    </section>
+    <section id="view" hidden></section>
+  </div>
+</main>
+<div class="canais" id="canais" hidden></div>
+<script src="../app.js?v=10"></script>
+<script>
+const { notice, icon } = App;
+const $ = id => document.getElementById(id);
+document.querySelectorAll("[data-ic]").forEach(el => el.innerHTML = icon(el.dataset.ic));
+
+// ---------------------------------------------------------------- formatos
+const fmt = (x, d = 1) => x == null || !isFinite(x) ? "–" : x.toFixed(d).replace(".", ",");
+const fmtLap = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(1).padStart(4, "0")}`.replace(".", ","); };
+const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const fmtDate = d => d ? `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}` : "sem data";
+const LAPC = ["#0a84ff", "#bf5af2", "#64d2ff", "#ff6482", "#5e5ce6", "#ac8e68", "#c7c7cc"];  // cor de cada volta/puxada (identidade)
+const lapColor = i => LAPC[i % LAPC.length];
+// velocidade: vermelho (lento) -> amarelo -> verde (rápido)
+const STOPS = [[255, 69, 58], [255, 214, 10], [48, 209, 88]];
+function speedColor(f) {
+  f = Math.max(0, Math.min(1, isFinite(f) ? f : 0));
+  const k = f < 0.5 ? 0 : 1, u = f < 0.5 ? f / 0.5 : (f - 0.5) / 0.5, a = STOPS[k], b = STOPS[k + 1];
+  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * u)).join(",")})`;
+}
+
+// ---------------------------------------------------------------- leitura dos arquivos do cartão
+const num = s => { if (s == null) return NaN; s = s.trim(); return s === "" ? NaN : parseFloat(s.replace(",", ".")); };
+function dateFromName(name) {
+  const m = /(\d{4})-(\d{2})-(\d{2})_(\d{2})h(\d{2})m(\d{2})/.exec(name);
+  return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
+}
+function parseFile(name, text) {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error("arquivo vazio");
+  const head = lines[0].split(";").map(s => s.trim());
+  if (head[0] === "data_hora") {  // resumo arrancadas.csv
+    const rows = lines.slice(1).map(l => l.split(";")).map(c => ({
+      when: c[0], range: c[1], time: num(c[2]), trap: num(c[3]), slope: num(c[4]), sats: num(c[5]) }));
+    const dates = rows.map(r => /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/.exec(r.when)).filter(Boolean)
+      .map(m => new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]));
+    return { kind: "s", name, rows, date: dates.length ? new Date(Math.max(...dates)) : null };
+  }
+  const col = p => head.findIndex(h => h.toLowerCase().startsWith(p));
+  const iT = col("tempo_s"), iLat = col("latitude"), iLon = col("longitude"), iV = col("vel_gps"), iAlt = col("altitude"), iSat = col("satelites");
+  const iRpm = head.findIndex(h => /^RPM/.test(h));
+  if (iLat < 0 || iLon < 0 || iV < 0) throw new Error("não parece um arquivo de GPS do dash");
+  const pts = [];
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(";");
+    const p = { t: num(c[iT]), lat: num(c[iLat]), lon: num(c[iLon]), v: num(c[iV]), alt: num(c[iAlt]), sats: num(c[iSat]), rpm: iRpm >= 0 ? num(c[iRpm]) : NaN };
+    if (isFinite(p.t) && isFinite(p.lat) && isFinite(p.lon) && isFinite(p.v) && (p.lat || p.lon)) pts.push(p);
+  }
+  if (pts.length < 5) throw new Error("sem posições de GPS (o GPS não tinha sinal?)");
+  let kind = /^circuito/i.test(name) ? "c" : /^arrancada/i.test(name) ? "a" : null;
+  if (!kind) {  // nome trocado: circuito se volta perto do começo depois de andar bastante
+    const L = local(pts), far = pts.some(p => Math.hypot(...L(p)) > 400);
+    kind = far && Math.hypot(...L(pts[pts.length - 1])) < 150 ? "c" : "a";
+  }
+  return { kind, name, date: dateFromName(name), pts };
+}
+// metros a partir de um ponto de referência (bom para alguns km)
+function local(ref) {
+  const r = Array.isArray(ref) ? ref[0] : ref, kx = 111320 * Math.cos(r.lat * Math.PI / 180), ky = 110540;
+  return p => [(p.lon - r.lon) * kx, (p.lat - r.lat) * ky];
+}
+const median = a => { const s = a.filter(isFinite).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+
+// ---------------------------------------------------------------- circuito: linha de chegada e voltas
+const GATE_KEY = "dash.gps.linhas";
+const gates = () => { try { return JSON.parse(localStorage.getItem(GATE_KEY)) || []; } catch (_) { return []; } };
+function findGate(pts) {
+  const all = gates();
+  for (let k = all.length - 1; k >= 0; k--) {
+    const L = local(all[k]);
+    if (pts.some((p, i) => i % 5 === 0 && Math.hypot(...L(p)) < 300)) return all[k];
+  }
+  return null;
+}
+function saveGate(g) {
+  const all = gates().filter(x => Math.hypot(...local(x)(g)) > 300);  // substitui a da mesma pista
+  all.push(g);
+  try { localStorage.setItem(GATE_KEY, JSON.stringify(all)); } catch (_) {}
+}
+function gateAt(pts, i) {  // linha na posição i, perpendicular ao sentido de movimento
+  const a = pts[Math.max(0, i - 3)], b = pts[Math.min(pts.length - 1, i + 3)], L = local(a), d = L(b);
+  return { lat: pts[i].lat, lon: pts[i].lon, hd: Math.atan2(d[1], d[0]) };
+}
+function cutLaps(pts, g) {
+  const L = local(g), dir = [Math.cos(g.hd), Math.sin(g.hd)], n = [-dir[1], dir[0]], W = 25;
+  const A = [n[0] * W, n[1] * W], B = [-n[0] * W, -n[1] * W];
+  const xy = pts.map(L), cross = (u, v) => u[0] * v[1] - u[1] * v[0];
+  const cr = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = xy[i - 1], b = xy[i], ab = [b[0] - a[0], b[1] - a[1]], AB = [B[0] - A[0], B[1] - A[1]];
+    const den = cross(ab, AB);
+    if (Math.abs(den) < 1e-9 || ab[0] * dir[0] + ab[1] * dir[1] <= 0) continue;
+    const Aa = [A[0] - a[0], A[1] - a[1]], u = cross(Aa, AB) / den, w = cross(Aa, ab) / den;
+    if (u < 0 || u >= 1 || w < 0 || w > 1) continue;
+    const t = pts[i - 1].t + u * (pts[i].t - pts[i - 1].t);
+    if (!cr.length || t - cr[cr.length - 1].t > 10) cr.push({ i, u, t });
+  }
+  const lerp = (p, q, u) => ({ lat: p.lat + (q.lat - p.lat) * u, lon: p.lon + (q.lon - p.lon) * u, v: p.v + (q.v - p.v) * u,
+                               t: p.t + (q.t - p.t) * u, rpm: p.rpm + (q.rpm - p.rpm) * u });
+  const laps = [];
+  for (let k = 0; k + 1 < cr.length; k++) {
+    const s = cr[k], e = cr[k + 1];
+    const raw = [lerp(pts[s.i - 1], pts[s.i], s.u), ...pts.slice(s.i, e.i), lerp(pts[e.i - 1], pts[e.i], e.u)];
+    const LL = local(raw[0]);
+    let dist = 0, prev = LL(raw[0]);
+    const lp = raw.map((p, j) => {
+      const q = LL(p);
+      if (j) dist += Math.hypot(q[0] - prev[0], q[1] - prev[1]);
+      prev = q;
+      return { ...p, s: dist, tl: p.t - s.t };
+    });
+    laps.push({ n: k + 1, time: e.t - s.t, pts: lp, len: dist, vmax: Math.max(...lp.map(p => p.v)), vmin: Math.min(...lp.map(p => p.v)) });
+  }
+  return laps;
+}
+
+// ---------------------------------------------------------------- arrancada: tempos calculados do arquivo
+const RANGES = [
+  { id: "0-60", lo: 0, hi: 60 }, { id: "0-100", lo: 0, hi: 100 }, { id: "0-120", lo: 0, hi: 120 }, { id: "0-150", lo: 0, hi: 150 }, { id: "0-200", lo: 0, hi: 200 },
+  { id: "60-100", lo: 60, hi: 100 }, { id: "80-120", lo: 80, hi: 120 }, { id: "100-150", lo: 100, hi: 150 }, { id: "100-200", lo: 100, hi: 200 },
+  { id: "d183", d: 18.3, n: "60 ft" }, { id: "d1006", d: 100.6, n: "330 ft" }, { id: "d1000", d: 100, n: "100 m" },
+  { id: "d2012", d: 201.2, n: "1/8 milha" }, { id: "d4023", d: 402.3, n: "1/4 milha" }, { id: "d8047", d: 804.7, n: "1/2 milha" },
+];
+const rangeName = r => r.n || r.id + " km/h";
+function analyzeRun(log) {
+  const P = log.pts;
+  let li = -1;
+  for (let i = 1; i < P.length; i++) if (P[i - 1].v < 0.5 && P[i].v >= 0.5) { li = i; break; }
+  const launchT = li > 0 ? P[li - 1].t + (0.5 - P[li - 1].v) / (P[li].v - P[li - 1].v) * (P[li].t - P[li - 1].t) : null;
+  const upAt = (val, from) => {  // 1ª passagem para cima por val, sem a puxada ter sido abortada antes
+    let peak = 0;
+    for (let i = Math.max(1, from); i < P.length; i++) {
+      peak = Math.max(peak, P[i - 1].v);
+      if (P[i].v < peak - 3) return null;
+      if (P[i - 1].v < val && P[i].v >= val) return { i, t: P[i - 1].t + (val - P[i - 1].v) / (P[i].v - P[i - 1].v) * (P[i].t - P[i - 1].t) };
+    }
+    return null;
+  };
+  const res = {};
+  for (const r of RANGES) {
+    if (r.d) {  // distância a partir da saída, integrando a velocidade (aceleração constante em cada 0,1 s)
+      if (launchT == null) continue;
+      let s = 0, peak = 0, t0 = launchT, v0 = 0.5 / 3.6;
+      for (let i = li; i < P.length; i++) {
+        const t1 = P[i].t, v1 = P[i].v / 3.6, dt = t1 - t0;
+        peak = Math.max(peak, P[i].v);
+        if (P[i].v < peak - 3) break;
+        if (dt > 0) {
+          const ds = (v0 + v1) / 2 * dt;
+          if (s + ds >= r.d) {
+            const a = (v1 - v0) / dt, rem = r.d - s;
+            const tau = Math.abs(a) < 1e-6 ? rem / v0 : (-v0 + Math.sqrt(Math.max(0, v0 * v0 + 2 * a * rem))) / a;
+            res[r.id] = { t: t0 + tau - launchT, trap: (v0 + a * tau) * 3.6 };
+            break;
+          }
+          s += ds;
+        }
+        t0 = t1; v0 = v1;
+      }
+      continue;
+    }
+    const start = r.lo === 0 ? (launchT == null ? null : { i: li, t: launchT }) : upAt(r.lo, 1);
+    if (!start) continue;
+    const end = upAt(r.hi, start.i);
+    if (end) res[r.id] = { t: end.t - start.t };
+  }
+  // inclinação da saída até o fim do arquivo (como o Dragy: subida/descida em %)
+  let slope = NaN;
+  if (li > 0) {
+    const L = local(P[li]), last = P[P.length - 1], d = Math.hypot(...L(last));
+    if (d > 30 && isFinite(last.alt) && isFinite(P[li].alt)) slope = (last.alt - P[li].alt) / d * 100;
+  }
+  return { log, launchT, res, slope, sats: median(P.map(p => p.sats)), vmax: Math.max(...P.map(p => p.v)) };
+}
+
+// ---------------------------------------------------------------- armazenamento (IndexedDB)
+let db = null;
+function openDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("dashgps", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("files", { keyPath: "id" });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+const store = mode => db.transaction("files", mode).objectStore("files");
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+let FILES = [];   // { id, name, text, parsed | err }
+let SESSIONS = [];
+async function loadAll() {
+  const list = db ? await req(store("readonly").getAll()) : FILES;
+  FILES = list.map(f => { try { return { ...f, parsed: parseFile(f.name, f.text) }; } catch (e) { return { ...f, err: e.message }; } });
+  buildSessions();
+  renderHome();
+}
+async function addFiles(fileList) {
+  const errs = [];
+  let added = 0;
+  for (const f of fileList) {
+    const text = await f.text();
+    try { parseFile(f.name, text); } catch (e) { errs.push(`${f.name}: ${e.message}`); continue; }
+    const rec = { id: f.name + "|" + f.size, name: f.name, text, added: Date.now(), mtime: f.lastModified };
+    if (db) await req(store("readwrite").put(rec)); else FILES = FILES.filter(x => x.id !== rec.id).concat(rec);
+    added++;
+  }
+  notice($("msg"), errs.length ? "warn" : "ok", errs.length ? `Não abri ${errs.length} arquivo(s): ${errs.join(" · ")}` : `${added} arquivo(s) aberto(s).`);
+  await loadAll();
+}
+async function removeSession(s) {
+  if (!confirm("Tirar estes arquivos deste aparelho? (o cartão do dash não muda)")) return;
+  for (const f of s.files) { if (db) await req(store("readwrite").delete(f.id)); else FILES = FILES.filter(x => x.id !== f.id); }
+  await loadAll();
+}
+
+// circuito = um arquivo; arrancadas do mesmo dia (até 3 h entre uma e outra) = uma sessão
+function buildSessions() {
+  const ok = FILES.filter(f => f.parsed);
+  const when = f => f.parsed.date || (f.mtime ? new Date(f.mtime) : null);
+  const S = [];
+  for (const f of ok.filter(f => f.parsed.kind === "c")) S.push({ kind: "c", files: [f], date: when(f) });
+  for (const f of ok.filter(f => f.parsed.kind === "s")) S.push({ kind: "s", files: [f], date: when(f) });
+  const drags = ok.filter(f => f.parsed.kind === "a").sort((a, b) => (when(a) || 0) - (when(b) || 0));
+  let cur = null;
+  for (const f of drags) {
+    const d = when(f);
+    if (cur && d && cur.last && d - cur.last < 3 * 3600e3 && d.toDateString() === cur.last.toDateString()) { cur.files.push(f); cur.last = d; continue; }
+    cur = { kind: "a", files: [f], date: d, last: d };
+    S.push(cur);
+  }
+  S.forEach(s => { s.id = s.kind + ":" + s.files.map(f => f.id).join(","); });
+  SESSIONS = S.sort((a, b) => (b.date || 0) - (a.date || 0));
+}
+
+// ---------------------------------------------------------------- lista
+function sessionSummary(s) {
+  if (s.kind === "c") {
+    const P = s.files[0].parsed.pts, g = findGate(P), laps = g ? cutLaps(P, g) : [];
+    const vmax = Math.max(...P.map(p => p.v)), dur = P[P.length - 1].t - P[0].t;
+    if (laps.length) { const best = Math.min(...laps.map(l => l.time)); return `${laps.length} volta${laps.length > 1 ? "s" : ""} · melhor ${fmtLap(best)} · máx ${Math.round(vmax)} km/h`; }
+    return `${fmtDur(dur)} · máx ${Math.round(vmax)} km/h · marque a linha de chegada`;
+  }
+  if (s.kind === "s") return `${s.files[0].parsed.rows.length} tempos medidos pelo dash`;
+  const runs = s.files.map(f => analyzeRun(f.parsed));
+  const best = id => { const v = runs.map(r => r.res[id] && r.res[id].t).filter(x => x != null); return v.length ? Math.min(...v) : null; };
+  const parts = [`${runs.length} puxada${runs.length > 1 ? "s" : ""}`];
+  if (best("0-100") != null) parts.push(`0-100 em ${fmt(best("0-100"), 2)} s`);
+  if (best("d183") != null) parts.push(`60 ft ${fmt(best("d183"), 2)} s`);
+  else parts.push(`máx ${Math.round(Math.max(...runs.map(r => r.vmax)))} km/h`);
+  return parts.join(" · ");
+}
+const KIND = { c: ['<span class="tag c">Circuito</span>'], a: ['<span class="tag a">Arrancada</span>'], s: ['<span class="tag s">Tempos do dash</span>'] };
+function renderHome() {
+  const box = $("files");
+  if (!SESSIONS.length) {
+    box.innerHTML = '<div class="list-row"><div class="grow s">Nenhum arquivo aberto ainda.</div></div>';
+  } else {
+    box.innerHTML = "";
+    for (const s of SESSIONS) {
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `<div class="grow"><div class="t">${KIND[s.kind]} ${fmtDate(s.date)}</div><div class="s">${sessionSummary(s)}</div></div>
+        <button class="xbtn" aria-label="Tirar">✕</button><span style="opacity:.5">›</span>`;
+      row.onclick = ev => { if (ev.target.closest(".xbtn")) { ev.stopPropagation(); removeSession(s); } else openSession(s); };
+      box.appendChild(row);
+    }
+  }
+  const bad = FILES.filter(f => f.err);
+  if (bad.length) box.insertAdjacentHTML("beforeend", bad.map(f => `<div class="list-row"><div class="grow"><div class="t">${f.name}</div><div class="s">Não consegui ler: ${f.err}</div></div></div>`).join(""));
+}
+
+// ---------------------------------------------------------------- mapa (canvas): fundo, trajetos coloridos, cursor
+const SAT_KEY = "dash.gps.satelite";
+const tiles = new Map();
+const merc = p => [(p.lon + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + p.lat * Math.PI / 360)) / Math.PI) / 2];
+function MapView(card, cfg) {
+  // cfg: { height, top, bottom, paths(): [{pts, color(p)|string, w, a}], band: pts, gate, marks: [{lat,lon,t}], onTap(lat,lon,screen) }
+  const wrap = card.querySelector(".mapwrap");
+  wrap.innerHTML = `<canvas class="base" style="height:${cfg.height}px"></canvas><canvas class="ov" style="height:${cfg.height}px"></canvas>`;
+  const base = wrap.querySelector(".base"), ov = wrap.querySelector(".ov");
+  let T = null;  // transformação atual
+  const view = { sat: localStorage.getItem(SAT_KEY) === "1", cursor: null };
+  function setup(cv) {
+    const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { g, W, H };
+  }
+  function draw() {
+    const { g, W, H } = setup(base);
+    if (!W) return;
+    const paths = cfg.paths(), all = paths.flatMap(p => p.pts).concat(cfg.band || []);
+    if (!all.length) return;
+    const M = all.map(merc);
+    const x0 = Math.min(...M.map(m => m[0])), x1 = Math.max(...M.map(m => m[0])), y0 = Math.min(...M.map(m => m[1])), y1 = Math.max(...M.map(m => m[1]));
+    const pad = 28, top = cfg.top || 44, bottom = cfg.bottom || 50;
+    const latc = all[0].lat, mPerUnit = 40075016.686 * Math.cos(latc * Math.PI / 180);
+    let s = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1e-12), (H - top - bottom - 2 * pad) / Math.max(y1 - y0, 1e-12));
+    s = Math.min(s, mPerUnit / 0.15);  // no máximo 0,15 m por pixel
+    const ox = (W - (x1 - x0) * s) / 2, oy = top + pad + (H - top - bottom - 2 * pad - (y1 - y0) * s) / 2;
+    T = { X: m => ox + (m[0] - x0) * s, Y: m => oy + (m[1] - y0) * s, s, x0, y0, ox, oy };
+    const P = p => { const m = merc(p); return [T.X(m), T.Y(m)]; };
+    // fundo
+    g.fillStyle = "#0e1014"; g.fillRect(0, 0, W, H);
+    if (view.sat) {
+      const z = Math.max(1, Math.min(19, Math.ceil(Math.log2(s / 256)))), n = 2 ** z, ts = s / n;
+      const tx0 = Math.floor((x0 - ox / s) * n), tx1 = Math.floor((x0 + (W - ox) / s) * n);
+      const ty0 = Math.floor((y0 - oy / s) * n), ty1 = Math.floor((y0 + (H - oy) / s) * n);
+      for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+        const url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`;
+        let im = tiles.get(url);
+        if (!im) { im = new Image(); im.onload = () => scheduleDraw(); tiles.set(url, im); im.src = url; }
+        if (im.complete && im.naturalWidth) g.drawImage(im, T.X([tx / n, 0]), T.Y([0, ty / n]), ts + 0.5, ts + 0.5);
+      }
+      g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(0, 0, W, H);
+    } else {
+      g.strokeStyle = "rgba(255,255,255,.035)"; g.lineWidth = 1;
+      for (let x = 0; x < W; x += 28) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
+      for (let y = 0; y < H; y += 28) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
+    }
+    g.lineCap = g.lineJoin = "round";
+    const pxPerM = s / mPerUnit;
+    if (cfg.band && cfg.band.length && !view.sat) {  // "asfalto" sob as linhas
+      g.strokeStyle = "#1d2129"; g.lineWidth = Math.max(10, Math.min(22, 12 * pxPerM));
+      g.beginPath(); cfg.band.forEach((p, i) => { const q = P(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke();
+    }
+    for (const path of paths) {
+      g.globalAlpha = path.a == null ? 0.95 : path.a; g.lineWidth = path.w || 2.6;
+      const pts = path.pts;
+      if (typeof path.color === "string") {
+        g.strokeStyle = path.color; g.beginPath();
+        pts.forEach((p, i) => { const q = P(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke();
+      } else {
+        let prev = P(pts[0]);
+        for (let i = 1; i < pts.length; i++) {
+          const q = P(pts[i]);
+          g.strokeStyle = path.color(pts[i]); g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(q[0], q[1]); g.stroke();
+          prev = q;
+        }
+      }
+    }
+    g.globalAlpha = 1;
+    if (cfg.gate) {  // linha de chegada quadriculada
+      const c = P(cfg.gate), half = Math.max(9, 14 * pxPerM), dx = -Math.sin(cfg.gate.hd), dy = -Math.cos(cfg.gate.hd);
+      // na tela o eixo y é invertido: normal ao sentido (cos hd, sin hd) -> (-sin, -cos)
+      const ax = c[0] + dx * half, ay = c[1] + dy * half, bx = c[0] - dx * half, by = c[1] - dy * half;
+      g.lineCap = "butt"; g.lineWidth = 5;
+      for (let k = 0; k < 8; k++) {
+        g.strokeStyle = k % 2 ? "#111" : "#fff"; g.beginPath();
+        g.moveTo(ax + (bx - ax) * k / 8, ay + (by - ay) * k / 8); g.lineTo(ax + (bx - ax) * (k + 1) / 8, ay + (by - ay) * (k + 1) / 8); g.stroke();
+      }
+      g.lineCap = "round";
+    }
+    g.font = "11px -apple-system, Segoe UI, sans-serif"; g.textAlign = "center";
+    const boxes = [];   // rótulos já escritos: o próximo vai para baixo do ponto, ou some, se não couber
+    for (const mk of cfg.marks || []) {
+      const q = P(mk);
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 7); g.fill();
+      const w = g.measureText(mk.t).width + 6;
+      const y = [q[1] - 9, q[1] + 18].find(y => !boxes.some(b => Math.abs(b.x - q[0]) < (b.w + w) / 2 && Math.abs(b.y - y) < 13));
+      if (y == null) continue;
+      boxes.push({ x: q[0], y, w });
+      g.fillStyle = "#d7dde4"; g.fillText(mk.t, q[0], y);
+    }
+    // escala
+    const bars = [5, 10, 20, 50, 100, 200, 500, 1000, 2000], mLen = bars.find(b => b * pxPerM >= 60) || 2000, px = mLen * pxPerM;
+    const sx = W - 18 - px, sy = H - bottom - 12;
+    g.strokeStyle = "#c7ccd4"; g.lineWidth = 1.5; g.lineCap = "butt";
+    g.beginPath(); g.moveTo(sx, sy - 4); g.lineTo(sx, sy); g.lineTo(sx + px, sy); g.lineTo(sx + px, sy - 4); g.stroke();
+    g.fillStyle = "#c7ccd4"; g.fillText(mLen >= 1000 ? mLen / 1000 + " km" : mLen + " m", sx + px / 2, sy - 6);
+    drawCursor();
+  }
+  let pending = false;
+  function scheduleDraw() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; draw(); }); } }
+  function drawCursor() {
+    const { g } = setup(ov);
+    if (!T || !view.cursor) return;
+    const m = merc(view.cursor), x = T.X(m), y = T.Y(m);
+    g.fillStyle = "#fff"; g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 6;
+    g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke(); g.fill();
+    g.strokeStyle = "#0e1014"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke();
+  }
+  base.addEventListener("click", ev => {
+    if (!cfg.onTap || !T) return;
+    const r = base.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    cfg.onTap((pt) => { const m = merc(pt); return Math.hypot(T.X(m) - x, T.Y(m) - y); });
+  });
+  base.style.cursor = cfg.onTap ? "crosshair" : "";
+  // fundo escuro / satélite
+  const satBtns = card.querySelectorAll("[data-bg]");
+  satBtns.forEach(b => {
+    b.classList.toggle("on", (b.dataset.bg === "sat") === view.sat);
+    b.onclick = () => {
+      view.sat = b.dataset.bg === "sat";
+      try { localStorage.setItem(SAT_KEY, view.sat ? "1" : "0"); } catch (_) {}
+      satBtns.forEach(x => x.classList.toggle("on", x === b));
+      const at = card.querySelector(".attrib"); if (at) at.hidden = !view.sat;
+      draw();
+    };
+  });
+  const at = card.querySelector(".attrib"); if (at) at.hidden = !view.sat;
+  new ResizeObserver(() => scheduleDraw()).observe(base);
+  return { draw: scheduleDraw, setCursor(p) { view.cursor = p; drawCursor(); }, setTap(fn) { cfg.onTap = fn; base.style.cursor = fn ? "crosshair" : ""; } };
+}
+const mapCard = (h, tools, legend) => `<div class="card mapcard"><div class="maptools">${tools}
+    <div class="pill"><button data-bg="dark">Escuro</button><button data-bg="sat">Satélite</button></div></div>
+  <div class="mapwrap" style="height:${h}px"></div>${legend}<div class="attrib" hidden>Imagens © Esri</div></div>`;
+const speedLegend = (lo, hi) => `<div class="legend"><span>Lento</span><b>${Math.round(lo)}</b><div class="ramp"></div><b>${Math.round(hi)}</b><span>km/h · rápido</span></div>`;
+
+// ---------------------------------------------------------------- gráfico de linhas (SVG) com cursor
+function niceStep(range, target) {
+  const raw = range / target, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+function LineChart(el, o) {
+  // o: { series: [{pts:[[x,y]], c, w}], xmax, xfmt, xtip, marks:[{y,t}], h, onCursor(x), tipRows(x) }
+  const H = o.h || 210, ml = 34, mr = 10, mt = 10, mb = 24;
+  let W = 0, X, Y, xmin = o.xmin || 0;
+  const ymax = Math.max(20, Math.ceil(Math.max(...o.series.flatMap(s => s.pts.map(p => p[1])), 0) / 20) * 20);
+  function render() {
+    W = el.clientWidth;
+    if (!W) return;
+    X = x => ml + (x - xmin) / (o.xmax - xmin) * (W - ml - mr);
+    Y = y => mt + (1 - y / ymax) * (H - mt - mb);
+    const ys = niceStep(ymax, 4), xs = niceStep(o.xmax - xmin, Math.max(3, Math.floor(W / 110)));
+    let s = `<svg width="${W}" height="${H}">`;
+    for (let y = 0; y <= ymax + 1e-9; y += ys) s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(y)}" y2="${Y(y)}" stroke="#20242c"/><text x="${ml - 6}" y="${Y(y) + 4}" text-anchor="end">${y}</text>`;
+    for (let x = Math.ceil(xmin / xs) * xs; x <= o.xmax + 1e-9; x += xs) s += `<text x="${X(x)}" y="${H - 6}" text-anchor="middle">${o.xfmt(x)}</text>`;
+    (o.marks || []).forEach(m => { if (m.y < ymax) s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(m.y)}" y2="${Y(m.y)}" stroke="#3a3f4b" stroke-dasharray="3 4"/><text x="${W - mr}" y="${Y(m.y) - 4}" text-anchor="end">${m.t}</text>`; });
+    for (const se of o.series) {
+      const step = Math.max(1, Math.floor(se.pts.length / (W * 1.5)));
+      const d = se.pts.filter((_, i) => i % step === 0 || i === se.pts.length - 1).map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+      s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w || 2}" stroke-linejoin="round"/>`;
+    }
+    s += `<g class="cur"></g><rect x="${ml}" y="0" width="${W - ml - mr}" height="${H}" fill="transparent"/></svg><div class="tip" hidden></div>`;
+    el.innerHTML = s;
+    const rect = el.querySelector("rect");
+    const move = ev => {
+      const r = el.getBoundingClientRect(), x = xmin + (ev.clientX - r.left - ml) / (W - ml - mr) * (o.xmax - xmin);
+      cursor(Math.max(xmin, Math.min(o.xmax, x)));
+    };
+    rect.addEventListener("pointerdown", ev => { move(ev); rect.setPointerCapture(ev.pointerId); });
+    rect.addEventListener("pointermove", ev => { if (ev.buttons || ev.pointerType === "mouse") move(ev); });
+  }
+  function cursor(x) {
+    const g = el.querySelector(".cur"), tip = el.querySelector(".tip");
+    if (!g) return;
+    let s = `<line x1="${X(x)}" x2="${X(x)}" y1="${mt}" y2="${H - mb}" stroke="#fff" stroke-opacity=".55" stroke-dasharray="3 3"/>`;
+    const rows = [];
+    for (const se of o.series) {
+      const p = nearest(se.pts, x);
+      if (!p) continue;
+      s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${se.c}" stroke="#0e1014" stroke-width="2"/>`;
+      rows.push(`<div class="r"><i style="background:${se.c}"></i>${se.name}: <b>${Math.round(p[1])}</b> km/h</div>`);
+    }
+    g.innerHTML = s;
+    tip.innerHTML = `<div style="font-weight:700;margin-bottom:3px">${o.xtip(x)}</div>` + rows.join("");
+    tip.hidden = false;
+    const left = X(x) + 12, w = tip.offsetWidth;
+    tip.style.left = (left + w > W ? X(x) - w - 12 : left) + "px";
+    if (o.onCursor) o.onCursor(x);
+  }
+  new ResizeObserver(() => { if (el.clientWidth !== W) render(); }).observe(el);
+  render();
+  return { cursor };
+}
+function nearest(pts, x) {  // pontos em ordem crescente de x
+  let lo = 0, hi = pts.length - 1;
+  if (hi < 0 || x < pts[0][0] - 1e-9 || x > pts[hi][0] + 1e-9) return null;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m][0] < x) lo = m; else hi = m; }
+  return Math.abs(pts[lo][0] - x) <= Math.abs(pts[hi][0] - x) ? pts[lo] : pts[hi];
+}
+
+// ---------------------------------------------------------------- telas de análise
+let current = null;
+function openSession(s) {
+  current = s;
+  $("home").hidden = true; $("view").hidden = false;
+  window.scrollTo(0, 0);
+  ({ c: viewCircuit, a: viewDrag, s: viewSummary })[s.kind](s);
+}
+function backHome() {
+  current = null;
+  document.getElementById("page").classList.remove("wide");
+  $("view").hidden = true; $("view").innerHTML = ""; $("home").hidden = false;
+  renderHome();
+}
+const head = (s, sub) => `<button class="back" id="back">‹ Arquivos</button><h1 class="page-title">Análise</h1>
+  <div class="crumb">${KIND[s.kind]} ${fmtDate(s.date)}${sub ? " · " + sub : ""}</div>`;
+
+function viewCircuit(s) {
+  document.getElementById("page").classList.add("wide");
+  const log = s.files[0].parsed, P = log.pts;
+  let gate = findGate(P), laps = gate ? cutLaps(P, gate) : [], marking = !gate;
+  let visible = new Set(), byLap = false, map = null;
+  const dur = P[P.length - 1].t - P[0].t;
+  function pickVisible() {
+    const sorted = [...laps].sort((a, b) => a.time - b.time);
+    visible = new Set((laps.length <= 6 ? laps : sorted.slice(0, 3)).map(l => l.n));
+  }
+  pickVisible();
+  function render() {
+    const best = laps.length ? laps.reduce((b, l) => l.time < b.time ? l : b) : null;
+    const shown = laps.filter(l => visible.has(l.n));
+    const src = shown.length ? shown.flatMap(l => l.pts) : P;
+    const vlo = Math.min(...src.map(p => p.v)), vhi = Math.max(...src.map(p => p.v));
+    const stats = best
+      ? [[fmtLap(best.time), "Melhor", "var(--green)"], [Math.round(Math.max(...laps.map(l => l.vmax))), "Máx km/h"], [Math.round(Math.min(...laps.map(l => l.vmin))), "Mín km/h"], [fmt(best.len / 1000, 2), "km/volta"]]
+      : [[fmtDur(dur), "Duração"], [Math.round(Math.max(...P.map(p => p.v))), "Máx km/h"], [Math.round(median(P.map(p => p.sats))), "Satélites"], [laps.length, "Voltas"]];
+    const lapRows = laps.map(l => {
+      const on = visible.has(l.n), d = l.time - best.time;
+      return `<div class="list-row" data-lap="${l.n}"><span class="chk ${on ? "on" : ""}"></span><span class="lapsw" style="background:${lapColor(l.n - 1)}"></span>
+        <div class="grow ${on ? "" : "off"}"><span class="num ${l === best ? "best" : ""}">Volta ${l.n} · ${fmtLap(l.time)}</span>${l === best ? '<span class="tag b">melhor</span>' : ""}
+        <div class="s">máx ${Math.round(l.vmax)} · mín ${Math.round(l.vmin)} km/h</div></div>
+        <span class="d">${l === best ? "" : "+" + fmt(d, 2) + " s"}</span></div>`;
+    }).join("");
+    const legend = byLap ? `<div class="legend laps-key">${shown.map(l => `<span><i style="background:${lapColor(l.n - 1)}"></i>V${l.n}</span>`).join("")}</div>` : speedLegend(vlo, vhi);
+    $("view").innerHTML = head(s, laps.length ? `${laps.length} volta${laps.length > 1 ? "s" : ""} · ${fmtDur(dur)}` : fmtDur(dur)) + `
+      <div class="layout">
+        <div class="side">
+          <div class="stats4">${stats.map(([v, l, c]) => `<div class="st"><b ${c ? `style="color:${c}"` : ""}>${v}</b><span>${l}</span></div>`).join("")}</div>
+          <div id="lapBox">${laps.length ? `<h2 class="section-title">Voltas <small>toque para mostrar/esconder</small></h2><div class="card flush laps" id="laps">${lapRows}</div>` : ""}
+          <div class="row-btns">${gate ? '<button class="btn small secondary" id="regate">Mudar linha de chegada</button>' : ""}
+            <button class="btn small secondary" id="csv">Exportar voltas (CSV)</button></div></div>
+        </div>
+        <div class="main">
+          ${mapCard(430, laps.length ? `<div class="pill"><button data-c="v" class="${byLap ? "" : "on"}">Velocidade</button><button data-c="l" class="${byLap ? "on" : ""}">Por volta</button></div>` : "<span></span>", legend)}
+          ${laps.length ? `<h2 class="section-title">Velocidade × distância</h2><div class="card chart-card"><div class="s">Arraste no gráfico: o ponto branco anda no mapa</div><div class="chart" id="chart"></div></div>`
+                        : `<div class="card" style="margin-top:12px"><div class="muted small">${gate ? "Nenhuma volta completa passou pela linha de chegada marcada. Toque em “Mudar linha de chegada” se ela estiver no lugar errado." : "Para separar as voltas, toque no mapa em cima da <b style=\"color:var(--text)\">linha de chegada</b>, no trecho da pista onde ela fica."}</div></div>`}
+        </div>
+      </div>`;
+    $("back").onclick = backHome;
+    if (!laps.length) $("csv").hidden = true;
+    const card = $("view").querySelector(".mapcard");
+    if (marking) card.insertAdjacentHTML("beforeend", '<div class="mapmsg">Toque na linha de chegada</div>');
+    map = MapView(card, {
+      height: 430, band: laps.length ? (best || laps[0]).pts : P, gate: laps.length || gate ? gate : null,
+      paths: () => shown.length ? shown.map(l => ({ pts: l.pts, color: byLap ? lapColor(l.n - 1) : p => speedColor((p.v - vlo) / (vhi - vlo || 1)), w: 2.6, a: 0.9 }))
+                                : [{ pts: P, color: p => speedColor((p.v - vlo) / (vhi - vlo || 1)), w: 2.4 }],
+      onTap: marking ? dist => {
+        let bi = -1, bd = 40;
+        P.forEach((p, i) => { const d = dist(p); if (d < bd) { bd = d; bi = i; } });
+        if (bi < 0) return;
+        gate = gateAt(P, bi); saveGate(gate); marking = false;
+        laps = cutLaps(P, gate); pickVisible(); render();
+      } : null,
+    });
+    map.draw();
+    card.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { byLap = b.dataset.c === "l"; render(); });
+    const lb = $("laps");
+    if (lb) lb.onclick = ev => {
+      const r = ev.target.closest("[data-lap]"); if (!r) return;
+      const n = +r.dataset.lap;
+      if (visible.has(n)) { if (visible.size > 1) visible.delete(n); } else visible.add(n);
+      render();
+    };
+    const rg = $("regate"); if (rg) rg.onclick = () => { marking = true; laps = []; render(); };
+    $("csv").onclick = () => exportLaps(s, laps, best);
+    if (shown.length) {
+      const focus = shown.includes(best) ? best : shown[0];
+      const chart = LineChart($("chart"), {
+        series: shown.map(l => ({ name: "Volta " + l.n, c: lapColor(l.n - 1), w: l === best ? 2.2 : 1.6, pts: l.pts.map(p => [p.s, p.v]) })),
+        xmax: Math.max(...shown.map(l => l.len)), xfmt: x => x ? fmt(x / 1000, x % 1000 ? 1 : 0) + " km" : "0", xtip: x => Math.round(x) + " m",
+        onCursor: x => { const i = nearestIdx(focus.pts, x); map.setCursor(focus.pts[i]); },
+      });
+      chart.cursor(focus.len * 0.4);
+    }
+  }
+  render();
+}
+function nearestIdx(pts, x) { let lo = 0, hi = pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m].s < x) lo = m; else hi = m; } return Math.abs(pts[lo].s - x) <= Math.abs(pts[hi].s - x) ? lo : hi; }
+
+function viewDrag(s) {
+  document.getElementById("page").classList.remove("wide");
+  const runs = s.files.map(f => analyzeRun(f.parsed));
+  let sel = runs.length - 1;
+  const rows = RANGES.filter(r => runs.some(x => x.res[r.id]));
+  const best = id => { const v = runs.map(r => r.res[id] && r.res[id].t).filter(x => x != null); return v.length ? Math.min(...v) : null; };
+  const head2 = runs.map((_, i) => `<th><i style="background:${lapColor(i)}"></i>${i + 1}ª</th>`).join("");
+  const tbl = rows.map(r => {
+    const b = best(r.id);
+    return `<tr><td>${rangeName(r)}</td>${runs.map(x => { const v = x.res[r.id]; return v ? `<td class="${v.t === b ? "bst" : ""}">${fmt(v.t, 2)}${v.trap ? `<small>${Math.round(v.trap)} km/h</small>` : ""}</td>` : '<td class="na">–</td>'; }).join("")}</tr>`;
+  }).join("");
+  const slope = median(runs.map(r => r.slope)), sats = median(runs.map(r => r.sats));
+  const stats = [[best("0-100") != null ? fmt(best("0-100"), 2) : "–", "0-100 s", "var(--green)"], [best("d183") != null ? fmt(best("d183"), 2) : "–", "60 ft s"],
+                 [isFinite(slope) ? fmt(slope, 1) + "%" : "–", "Inclinação"], [isFinite(sats) ? Math.round(sats) : "–", "Satélites"]];
+  $("view").innerHTML = head(s, `${runs.length} puxada${runs.length > 1 ? "s" : ""}`) + `
+    <div class="stats4">${stats.map(([v, l, c]) => `<div class="st"><b ${c ? `style="color:${c}"` : ""}>${v}</b><span>${l}</span></div>`).join("")}</div>
+    ${Math.abs(slope) > 1 ? `<div class="notice warn" style="margin-bottom:12px">${icon("err")}<div>Inclinação de ${fmt(slope, 1)}%: ${slope < 0 ? "descida" : "subida"} acima de 1% deixa os tempos ${slope < 0 ? "melhores" : "piores"} que no plano.</div></div>` : ""}
+    <h2 class="section-title">Tempos (s) <small>verde = melhor</small></h2>
+    ${rows.length ? `<div class="card flush tablewrap"><table class="res"><tr><th>Faixa</th>${head2}</tr>${tbl}</table></div>`
+                  : '<div class="card"><div class="muted small">Nenhuma faixa completa nestes arquivos (a puxada precisa sair parada para 0-X e distâncias).</div></div>'}
+    <h2 class="section-title">Velocidade × tempo</h2>
+    <div class="card chart-card"><div class="s">Puxadas sobrepostas · 0 s = saída (0,5 km/h)</div><div class="chart" id="chart"></div></div>
+    <h2 class="section-title">Mapa da puxada</h2>
+    ${mapCard(260, `<div class="pill" id="runSel">${runs.map((_, i) => `<button data-r="${i}">${i + 1}ª</button>`).join("")}</div>`, "<div id='lg'></div>")}`;
+  $("back").onclick = backHome;
+  const t0 = r => r.launchT != null ? r.launchT : r.log.pts[0].t + 1;  // sem saída parada: começa depois do 1 s guardado
+  const series = runs.map((r, i) => ({ name: `${i + 1}ª`, c: lapColor(i), w: i === sel ? 2.2 : 1.6,
+    pts: r.log.pts.filter(p => p.t >= t0(r)).map(p => [p.t - t0(r), p.v]) }));
+  const tmax = Math.max(...series.map(x => x.pts.length ? x.pts[x.pts.length - 1][0] : 0));
+  const card = $("view").querySelector(".mapcard");
+  let map = null;
+  function drawMap() {
+    const r = runs[sel], P = r.log.pts, vhi = Math.max(...P.map(p => p.v));
+    card.querySelectorAll("[data-r]").forEach(b => b.classList.toggle("on", +b.dataset.r === sel));
+    card.querySelector("#lg").outerHTML = `<div id="lg">${speedLegend(0, vhi)}</div>`;
+    const marks = [];
+    const at = t => { for (let i = 1; i < P.length; i++) if (P[i].t >= t) { const u = (t - P[i - 1].t) / (P[i].t - P[i - 1].t || 1); return { lat: P[i - 1].lat + (P[i].lat - P[i - 1].lat) * u, lon: P[i - 1].lon + (P[i].lon - P[i - 1].lon) * u }; } return null; };
+    if (r.launchT != null) { const m = at(r.launchT); if (m) marks.push({ ...m, t: "saída" }); }
+    if (r.res.d183 && r.launchT != null) { const m = at(r.launchT + r.res.d183.t); if (m) marks.push({ ...m, t: "60 ft" }); }
+    if (r.res["0-100"] && r.launchT != null) { const m = at(r.launchT + r.res["0-100"].t); if (m) marks.push({ ...m, t: "100 km/h" }); }
+    map = MapView(card, { height: 260, top: 48, bottom: 52, band: P, marks, paths: () => [{ pts: P, color: p => speedColor(p.v / (vhi || 1)), w: 3 }] });
+    map.draw();
+  }
+  card.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { sel = +b.dataset.r; drawMap(); });
+  drawMap();
+  const chart = LineChart($("chart"), {
+    series, xmin: 0, xmax: Math.max(1, tmax), xfmt: x => fmt(x, x % 1 ? 1 : 0) + " s", xtip: x => fmt(x, 1) + " s após a saída",
+    marks: [{ y: 60, t: "60" }, { y: 100, t: "100" }],
+    onCursor: x => { const r = runs[sel], T = t0(r) + x, P = r.log.pts; let p = P.find(q => q.t >= T); if (p) map.setCursor(p); },
+  });
+  chart.cursor(Math.min(tmax, 6));
+}
+
+function viewSummary(s) {
+  document.getElementById("page").classList.remove("wide");
+  const rows = [...s.files[0].parsed.rows].reverse();
+  $("view").innerHTML = head(s, "arrancadas.csv") + `
+    <p class="page-sub">Cada tempo que o dash mediu, com data e hora. Para ver gráfico e mapa, abra os arquivos arrancada_… do mesmo dia.</p>
+    <div class="card flush tablewrap"><table class="res"><tr><th>Quando</th><th>Faixa</th><th>Tempo</th><th>Chegada</th><th>Incl.</th></tr>
+    ${rows.map(r => `<tr><td style="font-size:13px">${r.when || "–"}</td><td>${r.range}</td><td>${fmt(r.time, 2)} s</td><td>${isFinite(r.trap) ? Math.round(r.trap) + " km/h" : "–"}</td><td>${isFinite(r.slope) ? fmt(r.slope, 1) + "%" : "–"}</td></tr>`).join("")}
+    </table></div>`;
+  $("back").onclick = backHome;
+}
+
+function exportLaps(s, laps, best) {
+  const lines = ["volta;tempo_s;diferenca_s;vel_max_kmh;vel_min_kmh;distancia_m"];
+  for (const l of laps) lines.push([l.n, fmt(l.time, 2), fmt(l.time - best.time, 2), fmt(l.vmax, 1), fmt(l.vmin, 1), Math.round(l.len)].join(";"));
+  const name = s.files[0].name.replace(/\.csv$/i, "") + "_voltas.csv";
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+}
+
+// ---------------------------------------------------------------- Pista / Canais
+let canaisFrame = null;
+function setMode(m, query) {
+  $("modeSw").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  $("pista").hidden = m !== "pista";
+  $("canais").hidden = m !== "canais";
+  if (m === "canais") {
+    const src = "../datalog/" + (query ? "?" + query : "");
+    if (!canaisFrame) { canaisFrame = document.createElement("iframe"); canaisFrame.title = "Canais"; $("canais").appendChild(canaisFrame); canaisFrame.src = src; }
+    else if (query) canaisFrame.src = src;
+  }
+}
+$("modeSw").querySelectorAll("button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+window.addEventListener("tabshow", () => { try { canaisFrame && canaisFrame.contentWindow.dispatchEvent(new Event("tabshow")); } catch (_) {} });
+
+// ---------------------------------------------------------------- arquivos: escolher / arrastar
+$("file").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
+const drop = $("drop");
+["dragenter", "dragover"].forEach(t => window.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => window.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+window.addEventListener("drop", e => { if (e.dataTransfer.files.length) { setMode("pista"); if (current) backHome(); addFiles([...e.dataTransfer.files]); } });
+
+const qs = new URLSearchParams(location.search);
+if (qs.has("s")) setMode("canais", "s=" + qs.get("s"));  // vindo do Gravar: gravação do celular
+else if (qs.has("canais")) setMode("canais");
+(window.indexedDB && location.protocol !== "file:" ? openDb().then(d => { db = d; }).catch(() => {}) : Promise.resolve()).then(loadAll);
+</script>
+</body>
+</html>
