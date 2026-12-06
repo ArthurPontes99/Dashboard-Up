@@ -630,6 +630,18 @@ function viewCircuit(s) {
   let gate = findGate(P), laps = gate ? cutLaps(P, gate) : [], marking = !gate;
   let visible = new Set(), byLap = false, map = null;
   const dur = P[P.length - 1].t - P[0].t;
+  // percurso inteiro com distância acumulada: gráfico quando não há volta completa (subida de montanha, trecho, etc.)
+  const whole = (() => {
+    let dist = 0;
+    const out = P.map((p, j) => {
+      if (j) {
+        const q = P[j - 1], d = Math.hypot(...local(q)(p));
+        if (p.v >= 2 || q.v >= 2) dist += d;  // parado: ignora o "passeio" do GPS
+      }
+      return { ...p, s: dist };
+    });
+    return { pts: out, len: dist };
+  })();
   function pickVisible() {
     const sorted = [...laps].sort((a, b) => a.time - b.time);
     visible = new Set((laps.length <= 6 ? laps : sorted.slice(0, 3)).map(l => l.n));
@@ -642,7 +654,7 @@ function viewCircuit(s) {
     const vlo = Math.min(...src.map(p => p.v)), vhi = Math.max(...src.map(p => p.v));
     const stats = best
       ? [[fmtLap(best.time), "Melhor", "var(--green)"], [Math.round(Math.max(...laps.map(l => l.vmax))), "Máx km/h"], [Math.round(Math.min(...laps.map(l => l.vmin))), "Mín km/h"], [fmt(best.len / 1000, 2), "km/volta"]]
-      : [[fmtDur(dur), "Duração"], [Math.round(Math.max(...P.map(p => p.v))), "Máx km/h"], [Math.round(median(P.map(p => p.sats))), "Satélites"], [laps.length, "Voltas"]];
+      : [[fmtDur(dur), "Duração"], [Math.round(Math.max(...P.map(p => p.v))), "Máx km/h"], [Math.round(median(P.map(p => p.sats))), "Satélites"], [fmt(whole.len / 1000, 1), "km"]];
     const lapRows = laps.map(l => {
       const on = visible.has(l.n), d = l.time - best.time;
       return `<div class="list-row" data-lap="${l.n}"><span class="chk ${on ? "on" : ""}"></span><span class="lapsw" style="background:${lapColor(l.n - 1)}"></span>
@@ -661,8 +673,8 @@ function viewCircuit(s) {
         </div>
         <div class="main">
           ${mapCard(430, laps.length ? `<div class="pill"><button data-c="v" class="${byLap ? "" : "on"}">Velocidade</button><button data-c="l" class="${byLap ? "on" : ""}">Por volta</button></div>` : "<span></span>", legend)}
-          ${laps.length ? `<h2 class="section-title">Velocidade × distância</h2><div class="card chart-card"><div class="s">Arraste no gráfico: o ponto branco anda no mapa</div><div class="chart" id="chart"></div></div>`
-                        : `<div class="card" style="margin-top:12px"><div class="muted small">${gate ? "Nenhuma volta completa passou pela linha de chegada marcada. Toque em “Mudar linha de chegada” se ela estiver no lugar errado." : "Para separar as voltas, toque no mapa em cima da <b style=\"color:var(--text)\">linha de chegada</b>, no trecho da pista onde ela fica."}</div></div>`}
+          ${laps.length || whole.len > 50 ? `<h2 class="section-title">Velocidade × distância${laps.length ? "" : " <small>percurso inteiro</small>"}</h2><div class="card chart-card"><div class="s">Arraste no gráfico: o ponto branco anda no mapa</div><div class="chart" id="chart"></div></div>` : ""}
+          ${laps.length ? "" : `<div class="card" style="margin-top:12px"><div class="muted small">${gate ? "Nenhuma volta completa passou pela linha de chegada marcada. O gráfico mostra o percurso inteiro. Se for um circuito, toque em “Mudar linha de chegada” se ela estiver no lugar errado." : "O gráfico mostra o percurso inteiro. Se for um circuito, toque no mapa em cima da <b style=\"color:var(--text)\">linha de chegada</b> para separar as voltas."}</div></div>`}
         </div>
       </div>`;
     $("back").onclick = backHome;
@@ -700,6 +712,13 @@ function viewCircuit(s) {
         onCursor: x => { const i = nearestIdx(focus.pts, x); map.setCursor(focus.pts[i]); },
       });
       chart.cursor(focus.len * 0.4);
+    } else if (whole.len > 50) {
+      const chart = LineChart($("chart"), {
+        series: [{ name: "Percurso", c: lapColor(0), w: 2, pts: whole.pts.map(p => [p.s, p.v]) }],
+        xmax: whole.len, xfmt: x => x ? fmt(x / 1000, x % 1000 ? 1 : 0) + " km" : "0", xtip: x => Math.round(x) + " m",
+        onCursor: x => map.setCursor(whole.pts[nearestIdx(whole.pts, x)]),
+      });
+      chart.cursor(whole.len * 0.4);
     }
   }
   render();
