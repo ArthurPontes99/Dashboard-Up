@@ -43,7 +43,7 @@
     // topo: marca + estado da conexão
     const top = document.createElement("header");
     top.className = "topbar";
-    top.innerHTML = `<div class="topbar-in"><a class="brand" href="${isShell ? "#inicio" : base || "./"}"><span class="brand-mark">${icon("gauge")}</span>Dash Up TSI</a>
+    top.innerHTML = `<div class="topbar-in"><a class="brand" href="${isShell ? "#inicio" : base || "./"}"><span class="brand-mark" aria-hidden="true">NLW<i></i><i></i></span>Dash Up TSI</a>
       <button type="button" class="conn" id="appConnChip" ${body.dataset.ble ? "" : "hidden"}><i></i><span>Desconectado</span></button></div>`;
     body.prepend(top);
 
