@@ -46,8 +46,9 @@ h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: v
 .sw { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
 #center { flex: 1; min-width: 0; position: relative; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-/* dedo: para cima/baixo rola a página; para o lado move o cursor; dois dedos dão zoom */
-#chart { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; }
+/* dedo: para cima/baixo rola os gráficos; para o lado move o cursor; dois dedos dão zoom
+   (a rolagem é feita pelo próprio script: o iPhone dentro do site não rolava sozinho) */
+#chart { display: block; width: 100%; cursor: crosshair; touch-action: none; }
 .zoom { display: none; }
 #touchHint { display: none; color: var(--muted); font-size: 11px; width: 100%; order: 4; }
 #empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 15px; text-align: center; padding: 24px; }
@@ -187,7 +188,9 @@ const OVERLAY = { trim_longo: "trim_curto", baro: "map", temp_admissao: "temp_li
   "SONDA ALVO": "SONDA GERAL", "CORREÇÃO LONG.": "CORREÇÃO COMB.", "IAT": "TEMP. MOTOR" };
 const COLORS = ["#ff7a1a", "#4cc9f0", "#7ee081", "#f4e04d", "#c58cff", "#ff5d73", "#5ad1c4", "#ff9fd8",
   "#9db4ff", "#ffd29d", "#b8f28b", "#f08bf0"];
-const GAP_BREAK = 2.0, PADL = 62, PADR = 16, AXIS = 26, OV = 46, GAP = 6, MIN_TRACK = 64;
+const GAP_BREAK = 2.0, PADL = 62, PADR = 16, AXIS = 26, OV = 46, GAP = 6;
+// altura mínima de cada gráfico: no celular maior (dá para ler; o resto se vê rolando)
+const MIN_TRACK = matchMedia("(pointer: coarse)").matches ? 120 : 64;
 
 const $ = id => document.getElementById(id);
 const cv = $("chart"), ctx = cv.getContext("2d"), center = $("center");
@@ -535,9 +538,28 @@ function zoomBy(k) {  // botões + e −: em volta do cursor
 }
 $("zin").addEventListener("click", () => zoomBy(0.5));
 $("zout").addEventListener("click", () => zoomBy(2));
+// rolagem com o dedo feita aqui (com embalo ao soltar)
+let fling = 0;
+function scrollStep(d, e) {
+  center.scrollTop = d.st - (e.clientY - d.y0);
+  const now = performance.now(), dt = now - d.tl;
+  if (dt > 0) { d.v = 0.7 * ((d.yl - e.clientY) / dt) + 0.3 * (d.v || 0); d.yl = e.clientY; d.tl = now; }
+}
+function scrollFling(v) {
+  cancelAnimationFrame(fling);
+  let last = performance.now();
+  const step = now => {
+    const dt = now - last; last = now;
+    center.scrollTop += v * dt;
+    v *= Math.pow(0.95, dt / 16);
+    if (Math.abs(v) > 0.02) fling = requestAnimationFrame(step);
+  };
+  if (Math.abs(v) > 0.1) fling = requestAnimationFrame(step);
+}
 cv.addEventListener("pointerdown", e => {
   if (!S) return;
   const touch = e.pointerType === "touch";
+  cancelAnimationFrame(fling);
   if (touch) {
     fingers.set(e.pointerId, e.offsetX);
     if (fingers.size === 2) { pinchStart(); return; }
@@ -549,9 +571,8 @@ cv.addEventListener("pointerdown", e => {
     if (edge) { drag = { mode: edge }; return; }  // arrasta só a extremidade clicada
     drag = { mode: "ov" }; moveOverview(e.offsetX); return;
   }
-  if (touch) {  // no celular, arrastar o dedo no gráfico move o cursor
-    drag = { mode: "scrub" };
-    if (e.offsetX >= PADL) { S.cur = nearest(tAt(e.offsetX)); draw(); }
+  if (touch) {  // no celular: espera o dedo andar para saber se é rolar (vertical) ou cursor (lateral)
+    drag = { mode: "wait", x0: e.clientX, y0: e.clientY, st: center.scrollTop, ox: e.offsetX, yl: e.clientY, tl: performance.now() };
     return;
   }
   drag = { mode: e.shiftKey ? "sel" : "pan", x: e.offsetX, view: S.view.slice(), t: tAt(e.offsetX) };
@@ -562,6 +583,13 @@ cv.addEventListener("pointermove", e => {
     fingers.set(e.pointerId, e.offsetX);
     if (pinch && fingers.size >= 2) return pinchMove();
     if (!drag) return;  // dedo que sobrou do zoom: não mexe no cursor
+    if (drag.mode === "wait") {
+      const dx = Math.abs(e.clientX - drag.x0), dy = Math.abs(e.clientY - drag.y0);
+      if (dy > 8 && dy > dx) drag.mode = "scroll";
+      else if (dx > 8) drag.mode = "scrub";
+      else return;
+    }
+    if (drag.mode === "scroll") return scrollStep(drag, e);
   }
   if (drag && drag.mode === "ov") return moveOverview(e.offsetX);
   if (drag && (drag.mode === "ovL" || drag.mode === "ovR")) {
@@ -584,6 +612,8 @@ function pointerEnd(e) {
     const [s0, s1] = S.sel; S.sel = null;
     if (s1 !== s0) setView(Math.min(s0, s1), Math.max(s0, s1)); else draw();
   }
+  if (drag && drag.mode === "wait" && e.type === "pointerup" && S && drag.ox >= PADL) { S.cur = nearest(tAt(drag.ox)); draw(); }  // toque rápido: põe o cursor ali
+  if (drag && drag.mode === "scroll" && performance.now() - drag.tl < 80) scrollFling(drag.v || 0);
   drag = null;
 }
 cv.addEventListener("pointerup", pointerEnd);
