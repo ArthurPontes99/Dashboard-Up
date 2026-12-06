@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0b0e">
 <title>Gráficos · Dash Up TSI</title>
-<link rel="stylesheet" href="../app.css?v=11">
+<link rel="stylesheet" href="../app.css?v=12">
 <style>
   /* Análise dos arquivos do cartão do dash (GPS): circuito com voltas e arrancadas */
   .page.wide { max-width: 1240px; }
   .modesw { margin: 0 0 16px; max-width: 520px; }
   .canais { position: fixed; left: 0; right: 0; top: 66px; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
+  html.fs .canais { top: 0; bottom: 0; z-index: 60; background: var(--bg); }
   .canais iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
   .stats4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 12px; }
   .st { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; min-width: 0; }
@@ -1021,7 +1022,7 @@ function setMode(m, query) {
   $("pista").hidden = m !== "pista";
   $("canais").hidden = m !== "canais";
   if (m === "canais") {
-    const src = "../datalog/?v=12" + (query ? "&" + query : "");  // v=: celular não usa a versão velha guardada
+    const src = "../datalog/?v=13" + (query ? "&" + query : "");  // v=: celular não usa a versão velha guardada
     if (!canaisFrame) { canaisFrame = document.createElement("iframe"); canaisFrame.title = "Canais"; $("canais").appendChild(canaisFrame); canaisFrame.src = src; }
     else if (query) canaisFrame.src = src;
   }
