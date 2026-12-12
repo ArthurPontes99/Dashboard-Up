@@ -91,6 +91,10 @@
   .res td small { display: block; font-size: 11px; color: var(--muted); }
   .res td.bst { color: var(--green); font-weight: 750; }
   .res td.na { color: var(--faint); }
+  .res td .tag { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .res tr.alt td { border-top: 0; padding-top: 0; font-size: 13px; color: var(--muted); }
+  .res tr.alt td.bst { color: var(--green); font-weight: 650; }
+  .res td .sub { font-size: 12px; }
   .res th i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
   .tablewrap { overflow-x: auto; }
   .crumb { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
@@ -257,47 +261,94 @@ const RANGES = [
   { id: "d2012", d: 201.2, n: "1/8 milha" }, { id: "d4023", d: 402.3, n: "1/4 milha" }, { id: "d8047", d: 804.7, n: "1/2 milha" },
 ];
 const rangeName = r => r.n || r.id + " km/h";
+const ROLLOUT_M = 0.3048;  // rollout da pista: 1 pé (30 cm)
+// Saída como no dash 4.6: passa de 0,5 km/h, mas só vale se a velocidade subir sem voltar até 8 km/h
+// (até 2,5 s, 4+ leituras); balanço parado é ignorado. Se o GPS parado marca um pouco (0,5-2 km/h),
+// a saída é a última leitura antes de começar a subir. Arquivos antigos (1ª passagem por 0,5) também servem.
+function findLaunch(P) {
+  let cand = null, cmax = 0, cn = 0;
+  for (let i = 1; i < P.length; i++) {
+    const p = P[i - 1], q = P[i];
+    const crossed = p.v < 0.5 && q.v >= 0.5;
+    if (crossed || (q.v >= 0.5 && q.v < 2 && q.v <= p.v + 0.2)) {
+      cand = { i, t: crossed ? p.t + (0.5 - p.v) / (q.v - p.v) * (q.t - p.t) : q.t, v: crossed ? 0.5 : q.v };
+      cmax = q.v; cn = 0;
+    } else if (q.v < 0.5) cand = null;
+    if (!cand) continue;
+    cn++; cmax = Math.max(cmax, q.v);
+    if (q.v < cmax - 1.5 || q.t - cand.t > 2.5) cand = null;
+    else if (q.v >= 8 && cn >= 4) return cand;
+  }
+  return null;
+}
+// Fim da puxada como no dash 4.6: queda de mais de 3 km/h abaixo do pico por mais de 5 s, ou de mais de 25 km/h
+function runEnd(P, from) {
+  let peak = 0, dip = null;
+  for (let i = from; i < P.length; i++) {
+    peak = Math.max(peak, P[i].v);
+    if (P[i].v >= peak - 3) dip = null; else if (dip == null) dip = P[i].t;
+    if (dip != null && (P[i].t - dip > 5 || P[i].v < peak - 25)) return i;
+  }
+  return P.length;
+}
+// Distância percorrida desde a saída (aceleração constante entre leituras): pontos [t, s, v m/s]
+function distTrack(P, L, end) {
+  const out = [[L.t, 0, L.v / 3.6]];
+  let s = 0, t0 = L.t, v0 = L.v / 3.6;
+  for (let i = L.i; i < end; i++) {
+    const t1 = P[i].t, v1 = P[i].v / 3.6;
+    if (t1 > t0) { s += (v0 + v1) / 2 * (t1 - t0); out.push([t1, s, v1]); }
+    t0 = t1; v0 = v1;
+  }
+  return out;
+}
+// Instante (e velocidade, km/h) em que a distância chega a D
+function atDist(tr, D) {
+  for (let k = 1; k < tr.length; k++) {
+    const [ta, sa, va] = tr[k - 1], [tb, sb, vb] = tr[k];
+    if (sb < D) continue;
+    const dt = tb - ta, a = (vb - va) / dt, rem = D - sa;
+    const tau = Math.abs(a) < 1e-6 ? rem / Math.max(va, 0.01) : (-va + Math.sqrt(Math.max(0, va * va + 2 * a * rem))) / a;
+    const u = Math.max(0, Math.min(dt, tau));
+    return { t: ta + u, v: (va + a * u) * 3.6 };
+  }
+  return null;
+}
 function analyzeRun(log) {
   const P = log.pts;
-  let li = -1;
-  for (let i = 1; i < P.length; i++) if (P[i - 1].v < 0.5 && P[i].v >= 0.5) { li = i; break; }
-  const launchT = li > 0 ? P[li - 1].t + (0.5 - P[li - 1].v) / (P[li].v - P[li - 1].v) * (P[li].t - P[li - 1].t) : null;
-  const upAt = (val, from) => {  // 1ª passagem para cima por val, sem a puxada ter sido abortada antes
-    let peak = 0;
-    for (let i = Math.max(1, from); i < P.length; i++) {
-      peak = Math.max(peak, P[i - 1].v);
-      if (P[i].v < peak - 3) return null;
+  const L = findLaunch(P), li = L ? L.i : -1, launchT = L ? L.t : null;
+  const end = L ? runEnd(P, li) : P.length;
+  const track = L ? distTrack(P, L, end) : null;
+  const roll = track ? atDist(track, ROLLOUT_M) : null;
+  const rollT = roll ? roll.t : null;
+  const upAt = (val, from) => {  // 1ª passagem para cima por val, antes do fim da puxada
+    const stop = L && from >= li ? end : runEnd(P, Math.max(1, from));
+    for (let i = Math.max(1, from); i < stop; i++)
       if (P[i - 1].v < val && P[i].v >= val) return { i, t: P[i - 1].t + (val - P[i - 1].v) / (P[i].v - P[i - 1].v) * (P[i].t - P[i - 1].t) };
-    }
     return null;
   };
-  const res = {};
+  const res = {}, resR = {};  // sem e com rollout (retomadas: iguais)
   for (const r of RANGES) {
-    if (r.d) {  // distância a partir da saída, integrando a velocidade (aceleração constante em cada 0,1 s)
-      if (launchT == null) continue;
-      let s = 0, peak = 0, t0 = launchT, v0 = 0.5 / 3.6;
-      for (let i = li; i < P.length; i++) {
-        const t1 = P[i].t, v1 = P[i].v / 3.6, dt = t1 - t0;
-        peak = Math.max(peak, P[i].v);
-        if (P[i].v < peak - 3) break;
-        if (dt > 0) {
-          const ds = (v0 + v1) / 2 * dt;
-          if (s + ds >= r.d) {
-            const a = (v1 - v0) / dt, rem = r.d - s;
-            const tau = Math.abs(a) < 1e-6 ? rem / v0 : (-v0 + Math.sqrt(Math.max(0, v0 * v0 + 2 * a * rem))) / a;
-            res[r.id] = { t: t0 + tau - launchT, trap: (v0 + a * tau) * 3.6 };
-            break;
-          }
-          s += ds;
-        }
-        t0 = t1; v0 = v1;
-      }
+    if (r.d) {  // distância a partir da saída (ou a partir dos 30 cm, com rollout)
+      if (!track) continue;
+      const a = atDist(track, r.d);
+      if (a) res[r.id] = { t: a.t - launchT, trap: a.v };
+      const b = rollT != null && atDist(track, r.d + ROLLOUT_M);
+      if (b) resR[r.id] = { t: b.t - rollT, trap: b.v };
       continue;
     }
-    const start = r.lo === 0 ? (launchT == null ? null : { i: li, t: launchT }) : upAt(r.lo, 1);
+    if (r.lo === 0) {
+      if (!L) continue;
+      const e = upAt(r.hi, li);
+      if (!e) continue;
+      res[r.id] = { t: e.t - launchT };
+      if (rollT != null && e.t > rollT) resR[r.id] = { t: e.t - rollT };
+      continue;
+    }
+    const start = upAt(r.lo, 1);
     if (!start) continue;
-    const end = upAt(r.hi, start.i);
-    if (end) res[r.id] = { t: end.t - start.t };
+    const e = upAt(r.hi, start.i);
+    if (e) res[r.id] = resR[r.id] = { t: e.t - start.t };
   }
   // inclinação da saída até o fim do arquivo (como o Dragy: subida/descida em %)
   let slope = NaN;
@@ -305,7 +356,7 @@ function analyzeRun(log) {
     const L = local(P[li]), last = P[P.length - 1], d = Math.hypot(...L(last));
     if (d > 30 && isFinite(last.alt) && isFinite(P[li].alt)) slope = (last.alt - P[li].alt) / d * 100;
   }
-  return { log, launchT, res, slope, sats: median(P.map(p => p.sats)), vmax: Math.max(...P.map(p => p.v)) };
+  return { log, launchT, rollT, res, resR, slope, sats: median(P.map(p => p.sats)), vmax: Math.max(...P.map(p => p.v)) };
 }
 
 // ---------------------------------------------------------------- armazenamento (IndexedDB)
@@ -729,28 +780,44 @@ function viewDrag(s) {
   document.getElementById("page").classList.remove("wide");
   const runs = s.files.map(f => analyzeRun(f.parsed));
   let sel = runs.length - 1;
-  const rows = RANGES.filter(r => runs.some(x => x.res[r.id]));
-  const best = id => { const v = runs.map(r => r.res[id] && r.res[id].t).filter(x => x != null); return v.length ? Math.min(...v) : null; };
+  // Com rollout = como a cronometragem da pista (0-X e distâncias contam depois que o carro anda 30 cm)
+  const useR = localStorage.getItem("dash.gps.rollout") === "1";
+  const R = x => useR ? x.resR : x.res;
+  const rows = RANGES.filter(r => runs.some(x => x.res[r.id] || x.resR[r.id]));
+  const fromStop = r => !!r.d || r.lo === 0;
+  const best = (id, k) => { const v = runs.map(r => r[k][id] && r[k][id].t).filter(x => x != null); return v.length ? Math.min(...v) : null; };
   const head2 = runs.map((_, i) => `<th><i style="background:${lapColor(i)}"></i>${i + 1}ª</th>`).join("");
-  const tbl = rows.map(r => {
-    const b = best(r.id);
-    return `<tr><td>${rangeName(r)}</td>${runs.map(x => { const v = x.res[r.id]; return v ? `<td class="${v.t === b ? "bst" : ""}">${fmt(v.t, 2)}${v.trap ? `<small>${Math.round(v.trap)} km/h</small>` : ""}</td>` : '<td class="na">–</td>'; }).join("")}</tr>`;
-  }).join("");
+  const line = (r, k, label, cls) => {
+    const b = best(r.id, k);
+    return `<tr class="${cls}"><td>${label}</td>${runs.map(x => { const v = x[k][r.id]; return v ? `<td class="${v.t === b ? "bst" : ""}">${fmt(v.t, 2)}${v.trap ? `<small>${Math.round(v.trap)} km/h</small>` : ""}</td>` : '<td class="na">–</td>'; }).join("")}</tr>`;
+  };
+  // faixas saindo parado: uma linha sem e outra com rollout (a escolhida em cima); retomadas: uma linha só
+  const tbl = rows.map(r => !fromStop(r) ? line(r, "res", rangeName(r), "")
+    : (useR ? [["resR", "rollout"], ["res", "sem rollout"]] : [["res", "sem rollout"], ["resR", "rollout"]])
+        .map(([k, n], j) => line(r, k, j ? `<span class="sub">↳ ${n}</span>` : `${rangeName(r)}<span class="tag">${n}</span>`, j ? "alt" : "")).join("")).join("");
   const slope = median(runs.map(r => r.slope)), sats = median(runs.map(r => r.sats));
-  const stats = [[best("0-100") != null ? fmt(best("0-100"), 2) : "–", "0-100 s", "var(--green)"], [best("d183") != null ? fmt(best("d183"), 2) : "–", "60 ft s"],
+  const k0 = useR ? "resR" : "res";
+  const stats = [[best("0-100", k0) != null ? fmt(best("0-100", k0), 2) : "–", "0-100 s", "var(--green)"], [best("d183", k0) != null ? fmt(best("d183", k0), 2) : "–", "60 ft s"],
                  [isFinite(slope) ? fmt(slope, 1) + "%" : "–", "Inclinação"], [isFinite(sats) ? Math.round(sats) : "–", "Satélites"]];
   $("view").innerHTML = head(s, `${runs.length} puxada${runs.length > 1 ? "s" : ""}`) + `
+    <div class="seg" id="rollSeg" style="margin-bottom:6px"><button data-r="0" class="${useR ? "" : "on"}">Sem rollout</button><button data-r="1" class="${useR ? "on" : ""}">Com rollout 30 cm</button></div>
+    <p class="small muted" style="margin:0 2px 12px">${useR ? "Como na pista: 0-X e as distâncias contam a partir de quando o carro andou 30 cm (1 ft)." : "0-X e as distâncias contam desde o carro parado (0,5 km/h)."} A tabela mostra os dois.</p>
     <div class="stats4">${stats.map(([v, l, c]) => `<div class="st"><b ${c ? `style="color:${c}"` : ""}>${v}</b><span>${l}</span></div>`).join("")}</div>
     ${Math.abs(slope) > 1 ? `<div class="notice warn" style="margin-bottom:12px">${icon("err")}<div>Inclinação de ${fmt(slope, 1)}%: ${slope < 0 ? "descida" : "subida"} acima de 1% deixa os tempos ${slope < 0 ? "melhores" : "piores"} que no plano.</div></div>` : ""}
     <h2 class="section-title">Tempos (s) <small>verde = melhor</small></h2>
     ${rows.length ? `<div class="card flush tablewrap"><table class="res"><tr><th>Faixa</th>${head2}</tr>${tbl}</table></div>`
                   : '<div class="card"><div class="muted small">Nenhuma faixa completa nestes arquivos (a puxada precisa sair parada para 0-X e distâncias).</div></div>'}
     <h2 class="section-title">Velocidade × tempo</h2>
-    <div class="card chart-card"><div class="s">Puxadas sobrepostas · 0 s = saída (0,5 km/h)</div><div class="chart" id="chart"></div></div>
+    <div class="card chart-card"><div class="s">Puxadas sobrepostas · 0 s = ${useR ? "rollout (carro andou 30 cm)" : "saída (0,5 km/h)"}</div><div class="chart" id="chart"></div></div>
     <h2 class="section-title">Mapa da puxada</h2>
     ${mapCard(260, `<div class="pill" id="runSel">${runs.map((_, i) => `<button data-r="${i}">${i + 1}ª</button>`).join("")}</div>`, "<div id='lg'></div>")}`;
   $("back").onclick = backHome;
-  const t0 = r => r.launchT != null ? r.launchT : r.log.pts[0].t + 1;  // sem saída parada: começa depois do 1 s guardado
+  $("rollSeg").querySelectorAll("button").forEach(b => b.onclick = () => {
+    try { localStorage.setItem("dash.gps.rollout", b.dataset.r); } catch (_) {}
+    viewDrag(s);
+  });
+  const zero = r => useR ? r.rollT : r.launchT;
+  const t0 = r => zero(r) != null ? zero(r) : r.log.pts[0].t + 1;  // sem saída parada: começa depois do 1 s guardado
   const series = runs.map((r, i) => ({ name: `${i + 1}ª`, c: lapColor(i), w: i === sel ? 2.2 : 1.6,
     pts: r.log.pts.filter(p => p.t >= t0(r)).map(p => [p.t - t0(r), p.v]) }));
   const tmax = Math.max(...series.map(x => x.pts.length ? x.pts[x.pts.length - 1][0] : 0));
@@ -762,9 +829,10 @@ function viewDrag(s) {
     card.querySelector("#lg").outerHTML = `<div id="lg">${speedLegend(0, vhi)}</div>`;
     const marks = [];
     const at = t => { for (let i = 1; i < P.length; i++) if (P[i].t >= t) { const u = (t - P[i - 1].t) / (P[i].t - P[i - 1].t || 1); return { lat: P[i - 1].lat + (P[i].lat - P[i - 1].lat) * u, lon: P[i - 1].lon + (P[i].lon - P[i - 1].lon) * u }; } return null; };
+    const z = zero(r), rr = R(r);
     if (r.launchT != null) { const m = at(r.launchT); if (m) marks.push({ ...m, t: "saída" }); }
-    if (r.res.d183 && r.launchT != null) { const m = at(r.launchT + r.res.d183.t); if (m) marks.push({ ...m, t: "60 ft" }); }
-    if (r.res["0-100"] && r.launchT != null) { const m = at(r.launchT + r.res["0-100"].t); if (m) marks.push({ ...m, t: "100 km/h" }); }
+    if (rr.d183 && z != null) { const m = at(z + rr.d183.t); if (m) marks.push({ ...m, t: "60 ft" }); }
+    if (rr["0-100"] && z != null) { const m = at(z + rr["0-100"].t); if (m) marks.push({ ...m, t: "100 km/h" }); }
     map = MapView(card, { height: 260, top: 48, bottom: 52, band: P, marks, paths: () => [{ pts: P, color: p => speedColor(p.v / (vhi || 1)), w: 3 }] });
     map.draw();
   }
