@@ -1,5 +1,18 @@
 [
   {
+    "versao": "4.6",
+    "data": "11/12/2026",
+    "tamanho": 957936,
+    "notas": [
+      "Arrancada: balanço com o carro parado não dispara mais a saída (confirma a 8 km/h, tempo conta desde 0,5 km/h)",
+      "Arrancada: engasgo ou queda no meio da puxada não encerra a gravação (só desistência por 5 s ou freada)",
+      "Opção de rollout de 30 cm (1 ft), como na pista, na aba Arrancada do celular",
+      "GPS usa GPS + Galileo + BeiDou, 10 leituras por segundo",
+      "Ligação: RX da CAN no IO35 do P3 e GPS no CN1 (igual à 4.5)"
+    ],
+    "arquivo": "versoes/4.6/firmware.bin"
+  },
+  {
     "versao": "4.1",
     "data": "01/12/2026",
     "tamanho": 895024,
