@@ -186,6 +186,30 @@ function parseFile(name, text) {
     if (isFinite(p.t) && isFinite(p.lat) && isFinite(p.lon) && isFinite(p.v) && (p.lat || p.lon)) pts.push(p);
   }
   if (pts.length < 5) throw new Error("sem posições de GPS (o GPS não tinha sinal?)");
+  // Base de tempo: a hora do GPS (hora_utc, exata a cada 0,1 s) em vez do tempo_s (quando o dash conseguiu
+  // escrever a linha, que atrasa e se acumula; no gráfico vira degrau). Começa no mesmo zero do tempo_s.
+  const iH = col("hora_utc");
+  if (iH >= 0) {
+    const hms = s => { const m = /^(\d\d):(\d\d):(\d\d(?:\.\d+)?)$/.exec((s || "").trim()); return m ? +m[1] * 3600 + +m[2] * 60 + parseFloat(m[3]) : NaN; };
+    const g = [];
+    let day = 0, prev = NaN, ok = true;
+    for (let i = 1; i < lines.length && ok; i++) {
+      const c = lines[i].split(";");
+      const lat = num(c[iLat]), lon = num(c[iLon]);
+      if (!(isFinite(num(c[iT])) && isFinite(lat) && isFinite(lon) && isFinite(num(c[iV])) && (lat || lon))) continue;  // mesmas linhas de pts
+      let h = hms(c[iH]);
+      if (!isFinite(h)) { ok = false; break; }
+      if (isFinite(prev) && h + day < prev - 43200) day += 86400;  // passou da meia-noite UTC
+      g.push(h + day);
+      prev = h + day;
+    }
+    if (ok && g.length === pts.length) {
+      const off = pts[0].t - g[0];
+      const keep = [];
+      pts.forEach((p, k) => { if (!k || g[k] > g[k - 1] + 1e-6) keep.push({ ...p, t: g[k] + off }); });  // hora repetida: fica a 1ª
+      pts.splice(0, pts.length, ...keep);
+    }
+  }
   let kind = /^circuito/i.test(name) ? "c" : /^arrancada/i.test(name) ? "a" : null;
   if (!kind) {  // nome trocado: circuito se volta perto do começo depois de andar bastante
     const L = local(pts), far = pts.some(p => Math.hypot(...L(p)) > 400);
