@@ -52,6 +52,10 @@
   .preset-t { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 12px; }
   .preset-t + .chips-row { margin-top: 6px; }
   .seg button:disabled { opacity: .45; }
+  .roll-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .roll-row .grow { flex: 1; }
+  .roll-row .t { font-weight: 650; }
+  .roll-row .s { color: var(--muted); font-size: 13px; margin-top: 2px; }
   .recdot, .recsq { display: inline-block; width: 12px; height: 12px; margin-right: 10px; vertical-align: -1px; }
   .recdot { border-radius: 50%; background: var(--cream); }
   .recsq { border-radius: 2px; background: var(--red); }
@@ -104,6 +108,11 @@
         <button class="btn small secondary" id="rgAddD">Adicionar</button>
       </div>
       <button class="btn block" id="rgSave" style="margin-top:12px" disabled>Enviar faixas ao dash</button>
+      <div class="roll-row" id="rollRow">
+        <div class="grow"><div class="t">Rollout de 30 cm (1 ft)</div>
+          <div class="s" id="rollHelp">Como na pista: 0-X e as distâncias só começam a contar depois que o carro anda 30 cm.</div></div>
+        <label class="switch"><input type="checkbox" id="roll" aria-label="Rollout de 30 cm"><span></span></label>
+      </div>
       <p class="small muted" style="margin:10px 2px 0">Até 6, misturando velocidade e distância. A gravação de cada puxada vai até 2 km/h depois da maior velocidade (ex.: 100-200 para em 202 km/h) e 10 m depois da maior distância. 0-X e as distâncias começam ao sair parado; as outras, ao passar pela velocidade inicial. Distância vai até 1/2 milha (804,7 m).</p>
     </div>
 
@@ -224,6 +233,31 @@ $("rgSave").onclick = async () => {
   } catch (e) { notice($("msg"), "err", "Não deu para enviar: " + (bleError(e) || "")); }
 };
 
+// ---------- rollout de 30 cm (dash 4.6: "ROLL?" / "ROLL 0|1")
+let roll = null;  // null = desconhecido / dash sem a opção
+function renderRoll() {
+  const ok = connected && (DEMO || Dash.info.roll === "1");
+  $("roll").disabled = !ok;
+  $("roll").checked = roll === true;
+  $("rollHelp").textContent = connected && !ok
+    ? "Precisa do dash na versão 4.6 ou mais nova (aba Atualizar)."
+    : "Como na pista: 0-X e as distâncias só começam a contar depois que o carro anda 30 cm. Vale a partir da próxima saída.";
+}
+$("roll").onchange = async () => {
+  const want = $("roll").checked;
+  try {
+    if (!DEMO) {
+      const ok = Dash.waitMsg(m => m === "OK", 4000);
+      await Dash.send("ROLL " + (want ? 1 : 0));
+      await ok;
+    }
+    roll = want;
+    notice($("msg"), "ok", want ? "Rollout ligado: os próximos tempos 0-X e de distância saem como na pista."
+                                : "Rollout desligado: os tempos contam desde o carro parado.");
+  } catch (e) { notice($("msg"), "err", "Não deu para mudar o rollout: " + (bleError(e) || "")); }
+  renderRoll();
+};
+
 function renderResults() {
   $("results").innerHTML = ranges.length ? ranges.map(r => {
     const x = results[r] || {};
@@ -268,7 +302,8 @@ function onDrag(text) {
     renderResults();
     const t0 = +start, t1 = t0 + +last;
     const pts = trail.filter(([t]) => t >= t0 - 1 && t <= t1 + 1).map(([t, v]) => [+(t - t0).toFixed(2), v]);
-    const e = { id: Date.now(), range, time: +last, slope: slope === "" ? null : +slope, trap, pts };
+    const fromStop = isDist(range) || range.startsWith("0-");
+    const e = { id: Date.now(), range, time: +last, slope: slope === "" ? null : +slope, trap, pts, roll: fromStop && roll === true };
     const h = loadHist(); h.unshift(e); saveHist(h.slice(0, 200));
     showRun(e);
     renderHist();
@@ -339,6 +374,11 @@ async function attach() {
   const tab = Dash.waitMsg(m => m.startsWith("DRG"), 4000, "o dash não mandou os tempos");
   await Dash.send("DRAG?");
   onCtrlTable(await tab);
+  if (Dash.info.roll === "1") {
+    const r = Dash.waitMsg(m => m.startsWith("ROLL "), 4000, "o dash não respondeu o rollout");
+    await Dash.send("ROLL?");
+    roll = (await r) === "ROLL 1";
+  } else roll = null;
   if (!armed) { armed = true; await Dash.send("DRAG ARM"); }  // o dash mostra a página GPS (só na primeira vez)
 }
 let armed = false;
@@ -356,7 +396,7 @@ async function ready() {
 function running() {
   connected = true; stopping = false;
   $("startBox").hidden = true; $("runBox").hidden = false;
-  renderMode(); renderRanges();
+  renderMode(); renderRanges(); renderRoll();
   if (!wake) navigator.wakeLock && navigator.wakeLock.request("screen").then(w => { wake = w; }).catch(() => {});
   notice($("msg"), "", "");
 }
@@ -389,7 +429,7 @@ function finish() {
   $("state").className = "state"; $("state").querySelector("span").textContent = "Desconectado";
   $("speed").textContent = "–"; $("timer").textContent = ""; $("sats").textContent = "";
   $("hint").textContent = "Conecte ao dash para começar";
-  renderMode(); renderRanges();
+  renderMode(); renderRanges(); renderRoll();
 }
 $("start").onclick = start;
 $("reset").onclick = async () => {
@@ -408,6 +448,7 @@ function showRun(e) {
   $("chTitle").textContent = `${label(e.range)} em ${fmt(e.time)} s`;
   $("chSub").textContent = `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}` +
     (e.trap != null ? ` · ${Math.round(e.trap)} km/h na chegada` : "") +
+    (e.roll ? " · rollout 30 cm" : "") +
     (e.slope != null && Math.abs(e.slope) >= 1 ? ` · ${e.slope > 0 ? "subida" : "descida"} de ${Math.abs(e.slope).toFixed(1)}%` : "");
   const box = $("chart");
   if (!e.pts || e.pts.length < 2) { box.innerHTML = '<p class="small muted">Sem leituras para o gráfico (celular conectou depois).</p>'; return; }
@@ -461,7 +502,7 @@ function renderHist() {
     const d = new Date(e.id), row = document.createElement("div");
     row.className = "list-row";
     const slope = e.slope != null && Math.abs(e.slope) >= 1 ? ` · <span class="slope">${e.slope > 0 ? "subida" : "descida"} ${Math.abs(e.slope).toFixed(1)}%</span>` : "";
-    const trap = e.trap != null ? ` · ${Math.round(e.trap)} km/h na chegada` : "";
+    const trap = (e.trap != null ? ` · ${Math.round(e.trap)} km/h na chegada` : "") + (e.roll ? " · rollout" : "");
     row.innerHTML = `<div class="grow" style="cursor:pointer"><div class="t hist-t">${label(e.range)} · ${fmt(e.time)} s${e.time === bestOf[e.range] ? " 🏆" : ""}</div>
       <div class="s">${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR").slice(0, 5)}${trap}${slope}</div></div>
       <button class="btn small secondary" aria-label="Apagar">✕</button>`;
@@ -473,12 +514,12 @@ function renderHist() {
 $("csv").onclick = () => {
   const h = loadHist();
   if (!h.length) return;
-  const lines = ["data;hora;faixa;tempo (s);vel. na chegada (km/h);inclinação (%)"];
+  const lines = ["data;hora;faixa;tempo (s);vel. na chegada (km/h);inclinação (%);rollout 30 cm"];
   for (const e of h) {
     const d = new Date(e.id);
     lines.push([d.toLocaleDateString("pt-BR"), d.toLocaleTimeString("pt-BR"), label(e.range), fmt(e.time).replace(".", ","),
                 e.trap == null ? "" : e.trap.toFixed(1).replace(".", ","),
-                e.slope == null ? "" : String(e.slope).replace(".", ",")].join(";"));
+                e.slope == null ? "" : String(e.slope).replace(".", ","), e.roll ? "sim" : ""].join(";"));
   }
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
   const a = document.createElement("a");
@@ -493,6 +534,7 @@ function demoMode(m) { demoM = m; demoCirc = false; }
 function demoRec(on) { demoCirc = on; demoRecAt = Date.now(); }
 function demoStart() {
   let tod = 54000, v = 0, phase = 0, t0 = null, rec = false, target = 0, dist = 0;
+  roll = false;
   onCtrlTable("DRG 1;0-100,,;100-150,,;d183,,;d4023,,");
   const pend = {};
   demoT = setInterval(() => {
@@ -534,6 +576,7 @@ function demoStop() { clearInterval(demoT); }
 
 renderMode();
 renderRanges();
+renderRoll();
 renderHist();
 if (!DEMO && !Dash.supported()) notice($("msg"), "warn", "Este navegador não tem Bluetooth para sites. No iPhone, abra pelo app <b>Bluefy</b>.");
 const qs = new URLSearchParams(location.search);
