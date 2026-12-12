@@ -1,5 +1,17 @@
 [
   {
+    "versao": "4.7",
+    "data": "12/12/2026",
+    "tamanho": 957952,
+    "notas": [
+      "GPS não perde mais uma leitura por segundo (desligada a lista de satélites, que o dash não usa, e o SBAS, sem serviço no Brasil)",
+      "Cronômetro da arrancada usa todas as leituras do GPS, mesmo quando o dash atrasa para gravar o cartão",
+      "Tudo da 4.6: rollout de 30 cm, balanço parado ignorado, engasgo não corta a puxada",
+      "Ligação: RX da CAN no IO35 do P3 e GPS no CN1 (igual à 4.5)"
+    ],
+    "arquivo": "versoes/4.7/firmware.bin"
+  },
+  {
     "versao": "4.6",
     "data": "11/12/2026",
     "tamanho": 957936,
