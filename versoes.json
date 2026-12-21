@@ -1,5 +1,16 @@
 [
   {
+    "versao": "4.8",
+    "data": "21/12/2026",
+    "tamanho": 966672,
+    "notas": [
+      "Sono: com o carro desligado há 1 min (10 min com arrancada/circuito ligados ou celular conectado) o dash apaga e dorme; aviso de 10 s na tela, um toque cancela",
+      "Acorda sozinho uns 5 s depois de ligar a ignição, ou com um toque na tela; o modo de gravação volta como estava",
+      "Ligado só no USB (sem o cabo do carro) o dash não dorme"
+    ],
+    "arquivo": "versoes/4.8/firmware.bin"
+  },
+  {
     "versao": "4.7",
     "data": "12/12/2026",
     "tamanho": 957952,
