@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2EBDD" media="(prefers-color-scheme: light)">
+<title>Veículo · Dash Up TSI</title>
+<link rel="stylesheet" href="../app.css?v=16">
+<style>
+  .vsel label, .gears label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  .vsel select, .vsel input[type=text], .adv select {
+    width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; font: 600 16px var(--font); appearance: none; -webkit-appearance: none; margin-bottom: 12px; }
+  .cur .t { font-weight: 700; font-size: 18px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 10px; font-size: 14px; }
+  .kv span { color: var(--muted); }
+  .grow1 { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .grow1 b { font-size: 15px; }
+  .grow1 .unitbox { position: relative; }
+  .grow1 .unitbox span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 12px; pointer-events: none; }
+  .adv summary { cursor: pointer; color: var(--link); font-weight: 600; padding: 4px 0; }
+  .adv[open] summary { margin-bottom: 10px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+  .pill.ok { background: var(--green-soft); color: var(--green); }
+  .pill.no { background: var(--surface-2); color: var(--faint); }
+</style>
+</head>
+<body data-page="veiculo" data-base="../" data-ble="1">
+<main class="page">
+  <h1 class="page-title">Veículo</h1>
+  <p class="page-sub">Escolha o carro em que o dash vai ser usado. A escolha fica gravada no dash.</p>
+
+  <div id="intro">
+    <div class="card center" style="padding:26px 18px">
+      <div style="width:54px;height:54px;border-radius:16px;margin:0 auto 12px;display:grid;place-items:center;background:var(--blue-soft);color:var(--link)" id="btic"></div>
+      <div style="font-weight:700;font-size:17px">Conecte ao dash</div>
+      <div class="muted small" style="margin:4px 0 16px">O veículo configurado é lido do próprio dash.</div>
+      <button class="btn block" id="connectBtn">Conectar ao dash</button>
+    </div>
+  </div>
+  <div id="msg" hidden></div>
+
+  <div id="editor" hidden>
+    <h2 class="section-title">Configurado no dash</h2>
+    <div class="card cur">
+      <div class="t" id="curName">–</div>
+      <div class="kv">
+        <span>Rede do carro</span><div id="curBus">–</div>
+        <span>Controle de tração</span><div id="curTc">–</div>
+        <span>Marcha na tela</span><div id="curGear">–</div>
+      </div>
+    </div>
+
+    <h2 class="section-title">Escolher o veículo</h2>
+    <div class="card vsel">
+      <label for="brand">Marca</label>
+      <select id="brand"></select>
+      <label for="model">Modelo</label>
+      <select id="model"></select>
+      <div id="otherBox" hidden>
+        <label for="other">Nome do carro (marca, modelo e ano)</label>
+        <input type="text" id="other" maxlength="38" placeholder="Ex.: Chevrolet Onix 1.0 Turbo 2023">
+      </div>
+      <div id="status" hidden></div>
+    </div>
+
+    <h2 class="section-title">Marcha na tela</h2>
+    <div class="card gears">
+      <p class="muted small" style="margin:0 0 12px">O dash calcula a marcha pela velocidade e pela rotação. Para isso precisa saber quantos km/h o carro anda a cada 1000 rpm em cada marcha.</p>
+      <label for="ngear">Marchas</label>
+      <div class="seg" id="ngear" style="margin-bottom:14px"></div>
+      <div id="gearRows"></div>
+      <div id="gearHelp" class="muted small" hidden style="margin-top:6px">
+        <b>Medir:</b> com outra pessoa dirigindo, engate a marcha, mantenha a velocidade constante (acima de 20 km/h) e toque em <b>Medir</b>. Leva 2 segundos. Repita em cada marcha. Não meça durante uma gravação da aba Gravar.
+      </div>
+      <div id="gearMsg" hidden style="margin-top:10px"></div>
+    </div>
+
+    <h2 class="section-title">Avançado</h2>
+    <div class="card">
+      <details class="adv">
+        <summary>Rede da tomada OBD</summary>
+        <select id="bus">
+          <option value="0">Automático (recomendado)</option>
+          <option value="1">500 kbit/s · 11 bits</option>
+          <option value="2">500 kbit/s · 29 bits</option>
+          <option value="3">250 kbit/s · 11 bits</option>
+          <option value="4">250 kbit/s · 29 bits</option>
+        </select>
+        <p class="muted small" style="margin:10px 0 0">No automático o dash descobre sozinho na primeira vez que a ignição for ligada e guarda o resultado. Só mude se souber a rede do carro.</p>
+      </details>
+    </div>
+
+    <div style="margin-top:16px"><button class="btn block" id="saveBtn">Gravar no dash</button></div>
+    <div id="saveMsg" hidden style="margin-top:12px"></div>
+  </div>
+</main>
+<script src="../app.js?v=13"></script>
+<script>
+const { Dash, notice, bleError, icon } = App;
+const $ = id => document.getElementById(id);
+$("btic").innerHTML = icon("bt", 'style="width:26px;height:26px"');
+
+const BUS_TXT = ["Automático", "500 kbit/s · 11 bits", "500 kbit/s · 29 bits", "250 kbit/s · 11 bits", "250 kbit/s · 29 bits"];
+const STATUS = {
+  testado: ["ok", "<b>Testado pela No Lift Works neste carro.</b> Todos os dados e o controle de tração funcionam."],
+  ok: ["info", "<b>Responde ao OBD2 padrão.</b> O dash mostra rotação, temperaturas, turbo pela pressão do coletor, sonda, avanço e os outros dados padrão. Ainda não testado pela No Lift Works."],
+  provavel: ["info", "<b>Deve responder ao OBD2 padrão</b>, mas ainda não foi testado neste modelo. Se os dados não aparecerem, avise a No Lift Works."],
+  nao: ["err", "<b>Não compatível com a leitura do motor:</b> este carro usa um protocolo antigo ou a central não responde pela tomada OBD. GPS, arrancada e circuito funcionam normalmente."],
+  outro: ["info", "Carro fora da lista: o dash tenta o OBD2 padrão. Carros vendidos no Brasil a partir de 2010 normalmente funcionam."],
+};
+
+let catalog = null, cur = null, sel = { gears: [] }, measuring = false;
+
+// ---------- catálogo de marcas e modelos (veiculos.json, gerado por tools/gerar_veiculos.py)
+const catReady = fetch("veiculos.json", { cache: "no-cache" }).then(r => r.json()).then(c => { catalog = c; fillBrands(); });
+function fillBrands() {
+  $("brand").innerHTML = '<option value="">Escolha a marca…</option>' +
+    catalog.marcas.map((b, i) => `<option value="${i}">${b.nome}</option>`).join("") + '<option value="x">Outra marca</option>';
+  fillModels();
+}
+function fillModels() {
+  const bi = $("brand").value;
+  const b = catalog && bi !== "" && bi !== "x" ? catalog.marcas[+bi] : null;
+  const mark = s => s === "testado" ? " ✓ testado" : s === "nao" ? " ✕ não compatível" : "";
+  $("model").innerHTML = bi === "" ? '<option value="">Escolha a marca primeiro</option>' :
+    (b ? '<option value="">Escolha o modelo…</option>' + b.modelos.map((m, i) => `<option value="${i}">${m.m}${mark(m.s)}</option>`).join("") : "") +
+    '<option value="x">Outro modelo (não está na lista)</option>';
+  $("model").disabled = bi === "";
+  if (bi === "x") $("model").value = "x";
+  onModel(false);
+}
+function entry() {
+  const bi = $("brand").value, mi = $("model").value;
+  if (bi === "" || mi === "") return null;
+  if (bi === "x" || mi === "x") return { other: true };
+  const b = catalog.marcas[+bi];
+  return { brand: b.nome, ...b.modelos[+mi] };
+}
+function onModel(fromUser = true) {
+  const e = entry();
+  $("otherBox").hidden = !(e && e.other);
+  if (!e) { notice($("status"), "", ""); updateSave(); return; }
+  const [kind, text] = STATUS[e.other ? "outro" : e.s];
+  notice($("status"), kind, text);
+  if (fromUser) {  // valores da escolha: rede, TC e marchas conhecidas
+    $("bus").value = String(e.bus || 0);
+    sel.gears = e.g ? [...e.g] : [];
+    renderGears();
+  }
+  updateSave();
+}
+$("brand").addEventListener("change", fillModels);
+$("model").addEventListener("change", () => onModel(true));
+$("other").addEventListener("input", updateSave);
+
+// ---------- marchas
+function renderGears() {
+  const n = sel.gears.length;
+  const opts = [0, 4, 5, 6, 7, 8];
+  $("ngear").innerHTML = opts.map(k => `<button type="button" data-n="${k}" class="${k === n ? "on" : ""}">${k ? k : "Não mostrar"}</button>`).join("");
+  $("ngear").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const k = +b.dataset.n;
+    sel.gears = Array.from({ length: k }, (_, i) => sel.gears[i] || 0);
+    renderGears();
+    updateSave();
+  });
+  $("gearRows").innerHTML = (n ? '<label>Velocidade a cada 1000 rpm em cada marcha</label>' : "") + sel.gears.map((g, i) => `<div class="grow1"><b>${i + 1}ª</b>
+      <div class="unitbox"><input type="number" step="0.01" min="2" max="80" inputmode="decimal" data-g="${i}" value="${g ? g : ""}" placeholder="medir"><span>km/h</span></div>
+      <button class="btn small secondary" type="button" data-m="${i}">Medir</button></div>`).join("");
+  $("gearRows").querySelectorAll("input").forEach(inp => inp.oninput = () => { sel.gears[+inp.dataset.g] = parseFloat(inp.value) || 0; updateSave(); });
+  $("gearRows").querySelectorAll("[data-m]").forEach(b => b.onclick = () => measure(+b.dataset.m));
+  $("gearHelp").hidden = !n;
+  updateSave();
+}
+
+// Medir: pede ao dash rotação e velocidade (as mesmas leituras da aba Gravar) por 2 s e tira a média
+async function measure(i) {
+  if (measuring) return;
+  if (!Dash.connected) { notice($("gearMsg"), "err", "Conecte ao dash para medir."); return; }
+  measuring = true;
+  const btns = $("gearRows").querySelectorAll("[data-m]");
+  btns.forEach(b => b.disabled = true);
+  notice($("gearMsg"), "info", `Medindo a ${i + 1}ª… mantenha a velocidade constante.`);
+  const samples = [];
+  let ch = null;
+  const onLine = ev => {
+    const p = new TextDecoder().decode(ev.target.value).split(";");
+    const rpm = parseFloat(p[1]), kmh = parseFloat(p[2]);
+    if (rpm > 0 && kmh > 0) samples.push({ rpm, kmh });
+  };
+  try {
+    ch = await Dash.char("log");
+    ch.addEventListener("characteristicvaluechanged", onLine);
+    await ch.startNotifications();
+    await Dash.send("LOG 0,5");  // RPM e VELOCIDADE
+    await new Promise(r => setTimeout(r, 2200));
+    const ok = samples.filter(s => s.kmh >= 15 && s.rpm >= 1000);
+    if (ok.length < 4) throw new Error("o carro precisa estar andando a mais de 20 km/h, engatado na marcha");
+    const r = ok.map(s => s.kmh / s.rpm * 1000);
+    const avg = r.reduce((a, b) => a + b, 0) / r.length;
+    const dev = Math.max(...r.map(x => Math.abs(x - avg) / avg));
+    if (dev > 0.04) throw new Error("a velocidade não ficou constante (ou a embreagem estava apertada). Tente de novo");
+    sel.gears[i] = Math.round(avg * 100) / 100;
+    renderGears();
+    notice($("gearMsg"), "ok", `${i + 1}ª: ${sel.gears[i].toFixed(2)} km/h a cada 1000 rpm.`);
+  } catch (e) {
+    notice($("gearMsg"), "err", "Não consegui medir: " + (bleError(e) || "cancelado"));
+  } finally {
+    try { await Dash.send("LOG STOP"); } catch (_) {}
+    if (ch) { ch.removeEventListener("characteristicvaluechanged", onLine); try { ch.stopNotifications().catch(() => {}); } catch (_) {} }
+    measuring = false;
+    $("gearRows").querySelectorAll("[data-m]").forEach(b => b.disabled = false);
+  }
+}
+
+// ---------- ler e gravar no dash
+// "VEH <rede>;<rede em uso>;<achou>;<tc>;<g1,g2,...>;<nome>"
+function parseVeh(m) {
+  const p = m.slice(4).split(";");
+  return { bus: +p[0], busNow: +p[1], found: p[2] === "1", tc: p[3] === "1",
+           gears: p[4] ? p[4].split(",").map(Number) : [], name: p.slice(5).join(";") };
+}
+function showCur() {
+  $("curName").textContent = cur.name || "–";
+  $("curBus").innerHTML = cur.bus === 0
+    ? (cur.found ? `Automático: <b>${BUS_TXT[cur.busNow]}</b>` : "Automático: <b>procurando</b> (ligue a ignição)")
+    : BUS_TXT[cur.bus];
+  $("curTc").innerHTML = cur.tc ? '<span class="pill ok">disponível</span>' : '<span class="pill no">não disponível neste carro</span>';
+  $("curGear").textContent = cur.gears.length ? `${cur.gears.length} marchas` : "não mostra";
+}
+async function readVeh() {
+  const got = Dash.waitMsg(m => m.startsWith("VEH ") && m !== "VEH OK", 5000);
+  await Dash.send("VEH?");
+  cur = parseVeh(await got);
+  showCur();
+  return cur;
+}
+function selectCurrent() {  // marca/modelo do dash na lista (se estiver)
+  if (!catalog || !cur) return;
+  for (let bi = 0; bi < catalog.marcas.length; bi++) {
+    const b = catalog.marcas[bi];
+    const mi = b.modelos.findIndex(m => (b.nome + " " + m.m).slice(0, 39) === cur.name ||
+                                        (cur.name === "VW Up! TSI" && m.s === "testado"));
+    if (mi >= 0) { $("brand").value = bi; fillModels(); $("model").value = mi; onModel(false); break; }
+  }
+  if (!entry()) { $("brand").value = "x"; fillModels(); $("other").value = cur.name; onModel(false); }
+  $("bus").value = String(cur.bus);
+  sel.gears = [...cur.gears];
+  renderGears();
+}
+
+let loading = null;
+const load = () => loading || (loading = (async () => {
+  $("connectBtn").disabled = true;
+  $("connectBtn").textContent = "Lendo o veículo…";
+  try {
+    if (!Dash.info.veh) throw new Error("o dash precisa da versão 4.9 ou mais nova. Atualize primeiro na aba Atualizar");
+    await catReady;
+    await readVeh();
+    $("intro").hidden = true;
+    $("editor").hidden = false;
+    selectCurrent();
+    notice($("msg"), "", "");
+  } catch (e) {
+    const why = bleError(e);
+    if (why) notice($("msg"), "err", "Não consegui ler o veículo do dash: " + why);
+  } finally {
+    $("connectBtn").disabled = false;
+    $("connectBtn").textContent = Dash.connected ? "Ler de novo" : "Conectar ao dash";
+    loading = null;
+  }
+})());
+
+function nameFor(e) {
+  let n = e.other ? $("other").value.trim() : `${e.brand} ${e.m}`;
+  n = n.replace(/[;\r\n]/g, " ");
+  while (new TextEncoder().encode(n).length > 39) n = n.slice(0, -1);  // cabe no dash (39 bytes)
+  return n;
+}
+function updateSave() {
+  const e = entry();
+  const gearsOk = sel.gears.every(g => g >= 2 && g <= 80);
+  $("saveBtn").disabled = !Dash.connected || !e || (e.other && !$("other").value.trim()) || !gearsOk || measuring;
+  if (!gearsOk && sel.gears.length) notice($("saveMsg"), "info", "Preencha ou meça o valor de todas as marchas (ou escolha “Não mostrar”).");
+  else if ($("saveMsg").classList.contains("info")) notice($("saveMsg"), "", "");
+}
+
+$("saveBtn").onclick = async () => {
+  const e = entry();
+  if (!e) return;
+  const bus = +$("bus").value;
+  const tc = !e.other && e.tc ? 1 : 0;
+  const cmd = `VEH SET ${bus};${tc};${sel.gears.map(g => g.toFixed(2)).join(",")};${nameFor(e)}`;
+  $("saveBtn").disabled = true;
+  notice($("saveMsg"), "info", "Gravando no dash…");
+  try {
+    const ok = Dash.waitMsg(m => m === "VEH OK", 5000);
+    await Dash.send(cmd);
+    await ok;
+    await readVeh();
+    notice($("saveMsg"), "ok", bus === 0 && !cur.found
+      ? "Gravado. Ligue a ignição: o dash vai procurar a rede do carro sozinho (leva alguns segundos)."
+      : "Gravado no dash.");
+    if (bus === 0 && !cur.found) waitFound();
+  } catch (err) {
+    notice($("saveMsg"), "err", "Não consegui gravar: " + (bleError(err) || "cancelado"));
+  } finally { updateSave(); }
+};
+
+// automático: confere a cada 3 s se o dash já achou a rede (até 2 minutos)
+async function waitFound() {
+  for (let i = 0; i < 40 && Dash.connected; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    try { await readVeh(); } catch (_) { continue; }
+    if (cur.found) { notice($("saveMsg"), "ok", `Rede do carro encontrada: <b>${BUS_TXT[cur.busNow]}</b>.`); return; }
+  }
+}
+
+$("connectBtn").onclick = async () => {
+  try { await Dash.connect(); } catch (e) { const why = bleError(e); if (why) notice($("msg"), "err", "Não consegui conectar: " + why); }
+};
+Dash.whenConnected(() => { if ($("editor").hidden) load(); else updateSave(); });
+Dash.onDisconnect = ({ manual } = {}) => {
+  updateSave();
+  notice($("msg"), "warn", manual ? "Desconectado do dash. Toque no selo do topo para conectar de novo." : "O dash desconectou. Reconectando sozinho…");
+};
+</script>
+</body>
+</html>
