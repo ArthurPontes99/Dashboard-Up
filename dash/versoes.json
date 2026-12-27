@@ -1,0 +1,164 @@
+[
+  {
+    "versao": "4.8",
+    "data": "21/12/2026",
+    "tamanho": 966672,
+    "notas": [
+      "Sono: com o carro desligado há 1 min (10 min com arrancada/circuito ligados ou celular conectado) o dash apaga e dorme; aviso de 10 s na tela, um toque cancela",
+      "Acorda sozinho uns 5 s depois de ligar a ignição, ou com um toque na tela; o modo de gravação volta como estava",
+      "Ligado só no USB (sem o cabo do carro) o dash não dorme"
+    ],
+    "arquivo": "versoes/4.8/firmware.bin"
+  },
+  {
+    "versao": "4.7",
+    "data": "12/12/2026",
+    "tamanho": 957952,
+    "notas": [
+      "GPS não perde mais uma leitura por segundo (desligada a lista de satélites, que o dash não usa, e o SBAS, sem serviço no Brasil)",
+      "Cronômetro da arrancada usa todas as leituras do GPS, mesmo quando o dash atrasa para gravar o cartão",
+      "Tudo da 4.6: rollout de 30 cm, balanço parado ignorado, engasgo não corta a puxada",
+      "Ligação: RX da CAN no IO35 do P3 e GPS no CN1 (igual à 4.5)"
+    ],
+    "arquivo": "versoes/4.7/firmware.bin"
+  },
+  {
+    "versao": "4.6",
+    "data": "11/12/2026",
+    "tamanho": 957936,
+    "notas": [
+      "Arrancada: balanço com o carro parado não dispara mais a saída (confirma a 8 km/h, tempo conta desde 0,5 km/h)",
+      "Arrancada: engasgo ou queda no meio da puxada não encerra a gravação (só desistência por 5 s ou freada)",
+      "Opção de rollout de 30 cm (1 ft), como na pista, na aba Arrancada do celular",
+      "GPS usa GPS + Galileo + BeiDou, 10 leituras por segundo",
+      "Ligação: RX da CAN no IO35 do P3 e GPS no CN1 (igual à 4.5)"
+    ],
+    "arquivo": "versoes/4.6/firmware.bin"
+  },
+  {
+    "versao": "4.1",
+    "data": "01/12/2026",
+    "tamanho": 895024,
+    "notas": [
+      "Visual novo No Lift Works: azul-marinho, creme, laranja e vermelho, fonte Saira",
+      "Tela de abertura NO LIFT WORKS, conta-giros de 3 faixas, novo shift light, alertas, TC e configurações",
+      "Só funciona com o chicote novo pelo P1 (igual à 3.9/4.0)"
+    ],
+    "arquivo": "versoes/4.1/firmware.bin"
+  },
+  {
+    "versao": "4.0",
+    "data": "28/11/2026",
+    "tamanho": 864432,
+    "notas": [
+      "Nova opção 'Girar tela' na CONFIG: gira a tela 180° (e o toque junto) para instalar com o conector P1 do lado esquerdo; fica salva",
+      "Linha de Alertas da CONFIG ficou mais curta (mostra 'ligados de criados')",
+      "ATENÇÃO: igual à 3.9, só funciona com o chicote novo do esquema v3 (tudo pelo P1). Com o chicote antigo (CN1) o dash para de ler o carro"
+    ],
+    "arquivo": "versoes/4.0/firmware.bin"
+  },
+  {
+    "versao": "3.9",
+    "data": "28/11/2026",
+    "tamanho": 864192,
+    "notas": [
+      "CAN pelos pinos do conector P1 (TX = GPIO1, RX = GPIO3)",
+      "ATENÇÃO: só funciona com o chicote novo do esquema v3 (tudo pelo P1). Com o chicote antigo (CN1) o dash para de ler o carro",
+      "Serial desligada (os pinos TX/RX agora são da CAN)"
+    ],
+    "arquivo": "versoes/3.9/firmware.bin"
+  },
+  {
+    "versao": "3.8",
+    "data": "27/11/2026",
+    "tamanho": 889376,
+    "notas": [
+      "Alerta que acabou de acender aparece na hora (não espera a vez dos outros)",
+      "Demo: IAT sobe e desce devagar (~40 a 76 °C) para testar alertas"
+    ],
+    "arquivo": "versoes/3.8/firmware.bin"
+  },
+  {
+    "versao": "3.7",
+    "data": "27/11/2026",
+    "tamanho": 889280,
+    "notas": [
+      "Tela do TC sem alertas e sem shift light (ela é usada com o carro parado)"
+    ],
+    "arquivo": "versoes/3.7/firmware.bin"
+  },
+  {
+    "versao": "3.6",
+    "data": "27/11/2026",
+    "tamanho": 889248,
+    "notas": [
+      "Alertas: até 5, cada um com dado e limite; a tela pisca em vermelho com o nome e o valor",
+      "Alertas configuráveis no dash (CONFIG > Alertas) e no celular (Telas), com editar, ligar/desligar e apagar",
+      "Tocar na tela do alerta silencia por 1 minuto"
+    ],
+    "arquivo": "versoes/3.6/firmware.bin"
+  },
+  {
+    "versao": "3.5",
+    "data": "27/11/2026",
+    "tamanho": 877296,
+    "notas": [
+      "Shift light pode ser desligado no dash e pelo celular",
+      "Versão no canto de cima da CONFIG",
+      "Site novo: página inicial e navegação"
+    ],
+    "arquivo": "versoes/3.5/firmware.bin"
+  },
+  {
+    "versao": "3.4",
+    "data": "27/11/2026",
+    "tamanho": 876992,
+    "notas": [
+      "Tela do TC sem a barra de rotação"
+    ],
+    "arquivo": "versoes/3.4/firmware.bin"
+  },
+  {
+    "versao": "3.3",
+    "data": "27/11/2026",
+    "tamanho": 876992,
+    "notas": [
+      "Sem a tela 'Aguardando ignição': telas sempre visíveis",
+      "Tela principal no formato das outras e configurável",
+      "Configurar as telas pelo celular"
+    ],
+    "arquivo": "versoes/3.3/firmware.bin"
+  },
+  {
+    "versao": "3.2",
+    "data": "27/11/2026",
+    "tamanho": 876208,
+    "notas": [
+      "Datalogger: o celular grava os dados do dash",
+      "Indicador REC no dash durante a gravação"
+    ],
+    "arquivo": "versoes/3.2/firmware.bin"
+  },
+  {
+    "versao": "3.1",
+    "data": "27/11/2026",
+    "tamanho": 874864,
+    "notas": [
+      "Modo demo na CONFIG (valores simulados)",
+      "CONFIG sem a barra de rotação"
+    ],
+    "arquivo": "versoes/3.1/firmware.bin"
+  },
+  {
+    "versao": "3.0",
+    "data": "27/11/2026",
+    "tamanho": 869216,
+    "notas": [
+      "Visual novo: barra de rotação estilo FT e pontinhos de página",
+      "Shift light: tela amarela na rotação escolhida",
+      "Páginas editáveis (segurar no meio da tela)",
+      "Atualização pelo celular via Bluetooth"
+    ],
+    "arquivo": "versoes/3.0/firmware.bin"
+  }
+]
