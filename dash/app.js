@@ -16,14 +16,16 @@
     err: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v6M12 16.5v.5"/>',
     bt: '<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5"/>',
+    car: '<path d="M4 16v-4l2-5h12l2 5v4"/><path d="M3 16h18v2H3z"/><circle cx="7.5" cy="16" r="1.6"/><circle cx="16.5" cy="16" r="1.6"/><path d="M6 12h12"/>',
   };
   const icon = (n, extra = "") =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${ICONS[n]}</svg>`;
 
-  // aba, nome, ícone, pasta no site
+  // aba, nome, ícone, pasta no site, fora da barra de baixo (abre pelo Início)
   const TABS = [
     ["inicio", "Início", "home", "inicio/"], ["telas", "Telas", "screens", "telas/"], ["arrancada", "Arrancada", "flag", "arrancada/"],
     ["gravar", "Gravar", "rec", "log/"], ["graficos", "Gráficos", "chart", "analise/"], ["atualizar", "Atualizar", "update", "atualizar/"],
+    ["veiculo", "Veículo", "car", "veiculo/", true],
   ];
 
   const body = document.body;
@@ -50,7 +52,7 @@
     // barra de navegação de baixo
     const nav = document.createElement("nav");
     nav.className = "tabbar";
-    nav.innerHTML = `<div class="tabbar-in">${TABS.map(([k, label, ic, path]) =>
+    nav.innerHTML = `<div class="tabbar-in">${TABS.filter(t => !t[4]).map(([k, label, ic, path]) =>
       `<a class="tab ${k === current ? "on" : ""}" data-tab="${k}" href="${isShell ? "#" + k : base + path}">${icon(ic)}<span>${label}</span></a>`).join("")}</div>`;
     body.append(nav);
   }
