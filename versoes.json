@@ -1,5 +1,17 @@
 [
   {
+    "versao": "4.9",
+    "data": "27/12/2026",
+    "tamanho": 970432,
+    "notas": [
+      "Veículo: escolha o carro no site (Início > Veículo): marca, modelo, marchas e rede da tomada OBD",
+      "Rede automática: o dash descobre sozinho 500/250 kbit/s e endereços de 11 ou 29 bits",
+      "Marcha calculada pelas relações do carro escolhido; controle de tração só no Up! TSI",
+      "Sem veículo escolhido, continua como Up! TSI (igual à 4.8)"
+    ],
+    "arquivo": "versoes/4.9/firmware.bin"
+  },
+  {
     "versao": "4.8",
     "data": "21/12/2026",
     "tamanho": 966672,
