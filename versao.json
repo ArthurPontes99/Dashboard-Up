@@ -1,10 +1,11 @@
 {
-  "versao": "4.8",
-  "data": "21/12/2026",
-  "tamanho": 966672,
+  "versao": "4.9",
+  "data": "27/12/2026",
+  "tamanho": 970432,
   "notas": [
-    "Sono: com o carro desligado há 1 min (10 min com arrancada/circuito ligados ou celular conectado) o dash apaga e dorme; aviso de 10 s na tela, um toque cancela",
-    "Acorda sozinho uns 5 s depois de ligar a ignição, ou com um toque na tela; o modo de gravação volta como estava",
-    "Ligado só no USB (sem o cabo do carro) o dash não dorme"
+    "Veículo: escolha o carro no site (Início > Veículo): marca, modelo, marchas e rede da tomada OBD",
+    "Rede automática: o dash descobre sozinho 500/250 kbit/s e endereços de 11 ou 29 bits",
+    "Marcha calculada pelas relações do carro escolhido; controle de tração só no Up! TSI",
+    "Sem veículo escolhido, continua como Up! TSI (igual à 4.8)"
   ]
 }
