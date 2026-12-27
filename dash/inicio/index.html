@@ -19,6 +19,10 @@
   <div class="notice warn" id="bfy" hidden></div>
 
   <div class="tiles">
+    <a class="tilecard" href="../veiculo/">
+      <span class="ic" style="background:var(--green-soft);color:var(--green)" data-ic="car"></span>
+      <b>Veículo</b><span>Escolha o carro: marca, modelo e as marchas</span>
+    </a>
     <a class="tilecard" href="../telas/">
       <span class="ic" style="background:var(--blue-soft);color:var(--link)" data-ic="screens"></span>
       <b>Telas</b><span>Escolha o que cada tela mostra, o shift light e os alertas</span>
@@ -48,7 +52,7 @@
     <div class="list-row"><div class="grow"><div class="t">3. Use as abas à vontade</div><div class="s">A conexão continua ao trocar de aba. Se cair, o site reconecta sozinho. O selo no topo mostra o estado.</div></div></div>
   </div>
 </main>
-<script src="../app.js?v=12"></script>
+<script src="../app.js?v=13"></script>
 <script>
 document.querySelectorAll("[data-ic]").forEach(el => el.innerHTML = App.icon(el.dataset.ic));
 if (!App.Dash.supported()) App.notice(document.getElementById("bfy"), "warn",
